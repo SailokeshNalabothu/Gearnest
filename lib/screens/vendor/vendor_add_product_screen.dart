@@ -776,21 +776,31 @@ class _AddItemSheetState extends State<_AddItemSheet> {
 
     try {
       final service = FirebaseService();
+      final user = await service.getCurrentUserProfile();
       final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
       final cleanPriceStr = _priceCtrl.text.replaceAll(RegExp(r'[^0-9.]'), '').trim();
       final priceNum = double.tryParse(cleanPriceStr) ?? 0.0;
+      final hourlyRate = priceNum > 0 ? (priceNum / 7.0).roundToDouble() : 150.0;
+      final name = _nameCtrl.text.trim();
+      final imgUrl = _itemImageUrl(name, _selectedCategory);
 
       final data = {
-        'name': _nameCtrl.text.trim(),
-        'price': '₹$cleanPriceStr/day',
+        'name': name,
+        'price': '₹${hourlyRate.toInt()}/hr · ₹${priceNum.toInt()}/day',
         'priceAmount': priceNum,
+        'pricePerDay': priceNum,
+        'hourlyRate': hourlyRate,
         'quantity': _quantity,
         'quality': _selectedQuality,
         'category': _selectedCategory,
         'emoji': _selectedEmoji,
         'description': _descCtrl.text.trim(),
         'vendorId': uid,
-        'rating': widget.initialItem?['rating'] ?? '4.5',
+        'vendorName': user?.shopName ?? user?.name ?? 'Verified Supplier',
+        'location': user?.location ?? 'Bangalore',
+        'images': [imgUrl],
+        'rating': widget.initialItem?['rating'] ?? 4.8,
+        'reviews': widget.initialItem?['reviews'] ?? 10,
         'updatedAt': DateTime.now().toIso8601String(),
       };
 

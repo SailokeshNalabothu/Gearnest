@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/widgets.dart';
 import '../../services/firebase_service.dart';
@@ -25,6 +26,7 @@ class _ChatListScreenState extends State<ChatListScreen>
   @override
   void initState() {
     super.initState();
+    _uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     _tabController = TabController(length: 2, vsync: this);
     _searchCtrl.addListener(() {
       setState(() => _searchQuery = _searchCtrl.text.trim());

@@ -75,9 +75,12 @@ class _CartScreenState extends State<CartScreen> {
                     );
                   }
 
-                  return ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
-                    children: [
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 800),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+                        children: [
                       // Cart items list
                       ...items.map((item) => Padding(
                             padding: const EdgeInsets.only(bottom: 12),
@@ -121,7 +124,7 @@ class _CartScreenState extends State<CartScreen> {
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          '₹${item.price.toStringAsFixed(0)}/day × ${item.days} day${item.days == 1 ? '' : 's'}',
+                                          '₹${item.price.toStringAsFixed(0)}/${item.rentalType == 'hourly' ? 'hr' : 'day'} · ${item.durationLabel}',
                                           style: const TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w600,
@@ -140,7 +143,7 @@ class _CartScreenState extends State<CartScreen> {
                                             const Spacer(),
                                             // Item subtotal
                                             Text(
-                                              '₹${(item.price * item.qty * item.days).toStringAsFixed(0)}',
+                                              '₹${item.itemTotal.toStringAsFixed(0)}',
                                               style: const TextStyle(
                                                 fontWeight: FontWeight.w800,
                                                 color: AppColors.primary,
@@ -206,8 +209,10 @@ class _CartScreenState extends State<CartScreen> {
                         icon: const Icon(Icons.arrow_forward_rounded, color: Colors.white),
                       ),
                     ],
-                  );
-                },
+                  ),
+                ),
+              );
+            },
               ),
             ),
           ),

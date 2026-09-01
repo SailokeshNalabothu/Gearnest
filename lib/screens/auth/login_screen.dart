@@ -30,8 +30,13 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _emailCtrl.text.trim(),
         password: _passCtrl.text.trim(),
       );
+      final profile = await FirebaseService().getCurrentUserProfile();
       if (mounted) {
-        context.go('/home');
+        if (profile?.role == 'Vendor') {
+          context.go('/vendor-dashboard');
+        } else {
+          context.go('/home');
+        }
       }
     } on FirebaseAuthException catch (e) {
       if (mounted) {
@@ -81,7 +86,8 @@ class _LoginScreenState extends State<LoginScreen> {
       final credential = await FirebaseService().signInWithGoogle();
       if (credential?.user != null) {
         final userProfile = await FirebaseService().getCurrentUserProfile();
-        if (userProfile == null) {
+        var profile = userProfile;
+        if (profile == null) {
           final newUser = UserModel(
             id: credential!.user!.uid,
             name: credential.user!.displayName ?? 'Google User',
@@ -92,8 +98,15 @@ class _LoginScreenState extends State<LoginScreen> {
             createdAt: DateTime.now(),
           );
           await FirebaseService().updateUserProfile(newUser);
+          profile = newUser;
         }
-        if (mounted) context.go('/home');
+        if (mounted) {
+          if (profile.role == 'Vendor') {
+            context.go('/vendor-dashboard');
+          } else {
+            context.go('/home');
+          }
+        }
       }
     } catch (e) {
       if (mounted) {

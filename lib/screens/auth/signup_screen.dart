@@ -69,7 +69,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Account created successfully!'), backgroundColor: AppColors.success),
           );
-          context.go('/home');
+          if (_role == 'Vendor') {
+            context.go('/vendor-dashboard');
+          } else {
+            context.go('/home');
+          }
         }
       }
     } on FirebaseAuthException catch (e) {

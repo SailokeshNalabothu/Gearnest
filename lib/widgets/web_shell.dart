@@ -1,9 +1,9 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 import '../services/firebase_service.dart';
+import '../services/cart_service.dart';
 import '../models/user_model.dart';
 
 /// Top-level shell for the web layout.
@@ -20,7 +20,6 @@ class WebShell extends StatelessWidget {
         children: [
           _WebTopNav(),
           Expanded(child: child),
-          const _WebFooter(),
         ],
       ),
     );
@@ -39,188 +38,249 @@ class _WebTopNav extends StatefulWidget {
 class _WebTopNavState extends State<_WebTopNav> {
   String? _hoveredLink;
 
-  static const _navLinks = [
+  static const _customerLinks = [
     {'label': 'Home', 'route': '/home'},
-    {'label': 'Browse', 'route': '/categories'},
-    {'label': 'Vendors', 'route': '/categories'},
-    {'label': 'How It Works', 'route': '/home'},
+    {'label': 'Browse Gear', 'route': '/categories'},
+    {'label': 'Vendors', 'route': '/vendors'},
+    {'label': 'My Orders', 'route': '/order-tracking'},
+  ];
+
+  static const _vendorLinks = [
+    {'label': 'Dashboard', 'route': '/vendor-dashboard'},
+    {'label': 'Orders & Requests', 'route': '/vendor-orders'},
+    {'label': 'Inventory & Add Gear', 'route': '/add-product'},
+    {'label': 'Customer Chats', 'route': '/chat'},
   ];
 
   @override
   Widget build(BuildContext context) {
     final currentPath = GoRouterState.of(context).uri.path;
 
-    return Container(
-      height: AppColors.webNavHeight,
-      decoration: const BoxDecoration(
-        color: AppColors.webNavBg,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x3306B6D4),
-            blurRadius: 24,
-            offset: Offset(0, 4),
+    return StreamBuilder<UserModel?>(
+      stream: FirebaseService().userProfileStream(),
+      builder: (context, snapshot) {
+        final user = snapshot.data;
+        final isVendor = user?.role == 'Vendor';
+        final links = isVendor ? _vendorLinks : _customerLinks;
+
+        return Container(
+          height: AppColors.webNavHeight,
+          decoration: const BoxDecoration(
+            color: AppColors.webNavBg,
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x3306B6D4),
+                blurRadius: 24,
+                offset: Offset(0, 4),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppColors.webBodyMaxWidth),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Row(
-              children: [
-                // ── Logo ────────────────────────────────────────────────────
-                GestureDetector(
-                  onTap: () => context.go('/home'),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF06B6D4), Color(0xFF6366F1)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.hub_rounded,
-                            color: Colors.white, size: 20),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'GearNest',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(width: 48),
-
-                // ── Nav Links ───────────────────────────────────────────────
-                Expanded(
-                  child: Row(
-                    children: _navLinks.map((link) {
-                      final label = link['label']!;
-                      final route = link['route']!;
-                      final isActive = currentPath == route;
-                      final isHovered = _hoveredLink == label;
-
-                      return MouseRegion(
-                        onEnter: (_) => setState(() => _hoveredLink = label),
-                        onExit: (_) => setState(() => _hoveredLink = null),
-                        child: GestureDetector(
-                          onTap: () => context.go(route),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            margin: const EdgeInsets.only(right: 4),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
+          child: Center(
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(maxWidth: AppColors.webBodyMaxWidth),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Row(
+                  children: [
+                    // ── Logo ────────────────────────────────────────────────
+                    GestureDetector(
+                      onTap: () =>
+                          context.go(isVendor ? '/vendor-dashboard' : '/home'),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
                             decoration: BoxDecoration(
-                              color: isActive || isHovered
-                                  ? AppColors.webHoverCyan
-                                  : Colors.transparent,
+                              gradient: LinearGradient(
+                                colors: isVendor
+                                    ? [
+                                        const Color(0xFF8B5CF6),
+                                        const Color(0xFF6366F1)
+                                      ]
+                                    : [
+                                        const Color(0xFF06B6D4),
+                                        const Color(0xFF6366F1)
+                                      ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: Text(
-                              label,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 14,
-                                fontWeight: isActive
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: isActive
-                                    ? AppColors.accent
-                                    : (isHovered
-                                        ? Colors.white
-                                        : const Color(0xFF94A3B8)),
-                              ),
+                            child: Icon(
+                                isVendor
+                                    ? Icons.storefront_rounded
+                                    : Icons.hub_rounded,
+                                color: Colors.white,
+                                size: 20),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'GearNest',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: -0.5,
                             ),
                           ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
+                          if (isVendor) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF8B5CF6)
+                                    .withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                    color: const Color(0xFF8B5CF6)
+                                        .withValues(alpha: 0.4)),
+                              ),
+                              child: Text(
+                                'VENDOR PORTAL',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  color: const Color(0xFFA78BFA),
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
 
-                // ── Right Actions ───────────────────────────────────────────
-                StreamBuilder<UserModel?>(
-                  stream: FirebaseService().userProfileStream(),
-                  builder: (context, snapshot) {
-                    final user = snapshot.data;
-                    if (user != null) {
-                      return Row(
-                        children: [
-                          _NavIconButton(
-                            icon: Icons.notifications_none_rounded,
-                            onTap: () => context.go('/notifications'),
-                          ),
-                          const SizedBox(width: 8),
-                          _NavIconButton(
-                            icon: Icons.shopping_cart_outlined,
-                            onTap: () => context.go('/cart'),
-                          ),
-                          const SizedBox(width: 16),
-                          GestureDetector(
-                            onTap: () => context.go('/profile'),
-                            child: MouseRegion(
-                              cursor: SystemMouseCursors.click,
-                              child: Container(
+                    const SizedBox(width: 40),
+
+                    // ── Nav Links ───────────────────────────────────────────
+                    Expanded(
+                      child: Row(
+                        children: links.map((link) {
+                          final label = link['label']!;
+                          final route = link['route']!;
+                          final isActive = currentPath == route;
+                          final isHovered = _hoveredLink == label;
+
+                          return MouseRegion(
+                            onEnter: (_) =>
+                                setState(() => _hoveredLink = label),
+                            onExit: (_) => setState(() => _hoveredLink = null),
+                            child: GestureDetector(
+                              onTap: () => context.go(route),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 150),
+                                margin: const EdgeInsets.only(right: 4),
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 16, vertical: 8),
                                 decoration: BoxDecoration(
-                                  gradient: AppColors.accentGradient,
-                                  borderRadius: BorderRadius.circular(24),
+                                  color: isActive || isHovered
+                                      ? (isVendor
+                                          ? const Color(0xFF8B5CF6)
+                                              .withValues(alpha: 0.15)
+                                          : AppColors.webHoverCyan)
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.person_rounded,
-                                        color: Colors.white, size: 16),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      user.name.split(' ').first,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ],
+                                child: Text(
+                                  label,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 14,
+                                    fontWeight: isActive
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isActive
+                                        ? (isVendor
+                                            ? const Color(0xFFA78BFA)
+                                            : AppColors.accent)
+                                        : (isHovered
+                                            ? Colors.white
+                                            : const Color(0xFF94A3B8)),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
-                      );
-                    }
-                    // Guest state
-                    return Row(
-                      children: [
-                        _NavTextButton(
-                          label: 'Sign In',
-                          onTap: () => context.go('/login'),
-                        ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+
+                    // ── Right Actions ───────────────────────────────────────
+                    if (user != null) ...[
+                      _NavIconButton(
+                        icon: Icons.notifications_none_rounded,
+                        onTap: () => context.go('/notifications'),
+                      ),
+                      if (!isVendor) ...[
                         const SizedBox(width: 8),
-                        _NavCTAButton(
-                          label: 'Get Started',
-                          onTap: () => context.go('/signup'),
+                        ListenableBuilder(
+                          listenable: CartService(),
+                          builder: (context, _) => _NavIconButton(
+                            icon: Icons.shopping_cart_outlined,
+                            badgeCount: CartService().items.length,
+                            onTap: () => context.go('/cart'),
+                          ),
                         ),
                       ],
-                    );
-                  },
+                      const SizedBox(width: 16),
+                      GestureDetector(
+                        onTap: () => context.go('/profile'),
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 8),
+                            decoration: BoxDecoration(
+                              gradient: isVendor
+                                  ? const LinearGradient(colors: [
+                                      Color(0xFF8B5CF6),
+                                      Color(0xFF6366F1)
+                                    ])
+                                  : AppColors.accentGradient,
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                    isVendor
+                                        ? Icons.store_rounded
+                                        : Icons.person_rounded,
+                                    color: Colors.white,
+                                    size: 16),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Profile',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      _NavTextButton(
+                        label: 'Sign In',
+                        onTap: () => context.go('/login'),
+                      ),
+                      const SizedBox(width: 8),
+                      _NavCTAButton(
+                        label: 'Get Started',
+                        onTap: () => context.go('/signup'),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -230,7 +290,12 @@ class _WebTopNavState extends State<_WebTopNav> {
 class _NavIconButton extends StatefulWidget {
   final IconData icon;
   final VoidCallback onTap;
-  const _NavIconButton({required this.icon, required this.onTap});
+  final int badgeCount;
+  const _NavIconButton({
+    required this.icon,
+    required this.onTap,
+    this.badgeCount = 0,
+  });
 
   @override
   State<_NavIconButton> createState() => _NavIconButtonState();
@@ -246,24 +311,55 @@ class _NavIconButtonState extends State<_NavIconButton> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: _hovered
-                ? const Color(0x2006B6D4)
-                : const Color(0x0FFFFFFF),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: _hovered
-                  ? AppColors.accent.withValues(alpha: 0.4)
-                  : Colors.white.withValues(alpha: 0.08),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: _hovered
+                    ? const Color(0x2006B6D4)
+                    : const Color(0x0FFFFFFF),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: _hovered
+                      ? AppColors.accent.withValues(alpha: 0.4)
+                      : Colors.white.withValues(alpha: 0.08),
+                ),
+              ),
+              child: Icon(widget.icon,
+                  color: _hovered ? AppColors.accent : const Color(0xFF94A3B8),
+                  size: 20),
             ),
-          ),
-          child: Icon(widget.icon,
-              color: _hovered ? AppColors.accent : const Color(0xFF94A3B8),
-              size: 20),
+            if (widget.badgeCount > 0)
+              Positioned(
+                top: -4,
+                right: -4,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFEF4444),
+                    shape: BoxShape.circle,
+                  ),
+                  constraints: const BoxConstraints(
+                    minWidth: 18,
+                    minHeight: 18,
+                  ),
+                  child: Center(
+                    child: Text(
+                      '${widget.badgeCount}',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -363,8 +459,8 @@ class _NavCTAButtonState extends State<_NavCTAButton> {
 // FOOTER
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _WebFooter extends StatelessWidget {
-  const _WebFooter();
+class WebFooter extends StatelessWidget {
+  const WebFooter({super.key});
 
   @override
   Widget build(BuildContext context) {

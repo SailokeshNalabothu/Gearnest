@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'models/order_model.dart';
+import 'models/user_model.dart';
+import 'services/firebase_service.dart';
 import 'widgets/app_shell.dart';
 import 'widgets/web_shell.dart';
 import 'screens/vendor/vendor_add_product_screen.dart';
@@ -21,7 +23,7 @@ import 'screens/customer/equipment_listing_screen.dart';
 import 'screens/customer/equipment_detail_screen.dart';
 import 'screens/customer/availability_calendar_screen.dart';
 import 'screens/customer/cart_screen.dart';
-import 'screens/customer/checkout_screen.dart';
+import 'screens/customer/checkout_screen.dart' hide OrderTrackingScreen;
 import 'screens/customer/payment_screen.dart';
 import 'screens/customer/order_confirmation_screen.dart';
 import 'screens/customer/order_tracking_screen.dart';
@@ -47,6 +49,9 @@ import 'screens/web/web_categories_screen.dart';
 import 'screens/web/web_login_screen.dart';
 import 'screens/web/web_signup_screen.dart';
 import 'screens/web/web_equipment_detail_screen.dart';
+import 'screens/web/web_profile_screen.dart';
+import 'screens/web/web_vendors_screen.dart';
+import 'screens/web/web_vendor_dashboard_screen.dart';
 
 /// Public routes that don't require authentication.
 const _publicRoutes = [
@@ -113,13 +118,31 @@ final GoRouter appRouter = GoRouter(
       routes: [
         GoRoute(
           path: '/home',
-          builder: (_, __) =>
-              _isWeb ? const WebHomeScreen() : const HomeScreen(),
+          builder: (_, __) => _isWeb
+              ? StreamBuilder<UserModel?>(
+                  stream: FirebaseService().userProfileStream(),
+                  builder: (context, snapshot) {
+                    if (snapshot.data?.role == 'Vendor') {
+                      return const WebVendorDashboardScreen();
+                    }
+                    return const WebHomeScreen();
+                  },
+                )
+              : const HomeScreen(),
         ),
         GoRoute(
           path: '/categories',
           builder: (_, __) =>
               _isWeb ? const WebCategoriesScreen() : const CategoriesScreen(),
+        ),
+        GoRoute(
+          path: '/vendors',
+          builder: (_, __) =>
+              _isWeb ? const WebVendorsScreen() : const CategoriesScreen(),
+        ),
+        GoRoute(
+          path: '/vendor-dashboard',
+          builder: (_, __) => const WebVendorDashboardScreen(),
         ),
         GoRoute(path: '/add-product', builder: (_, __) => const VendorAddProductScreen()),
         GoRoute(path: '/vendor-orders', builder: (_, __) => const VendorOrderTrackingScreen()),
@@ -128,7 +151,11 @@ final GoRouter appRouter = GoRouter(
           builder: (_, state) => OrderTrackingScreen(orderId: state.extra as String?),
         ),
         GoRoute(path: '/chat', builder: (_, __) => const ChatListScreen()),
-        GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
+        GoRoute(
+          path: '/profile',
+          builder: (_, __) =>
+              _isWeb ? const WebProfileScreen() : const ProfileScreen(),
+        ),
       ],
     ),
 

@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/widgets.dart';
 import '../../services/firebase_service.dart';
 import '../../services/cart_service.dart';
+import '../../utils/catalog_data.dart';
 
 class EquipmentDetailScreen extends StatefulWidget {
   final String id;
@@ -16,6 +17,8 @@ class EquipmentDetailScreen extends StatefulWidget {
 class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
   int _quantity = 1;
   int _days = 1;
+  int _hours = 4;
+  String _rentalType = 'daily'; // 'hourly' or 'daily'
   bool _isFav = false;
 
   static final Map<String, Map<String, dynamic>> _mockDetails = {
@@ -178,6 +181,13 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
   Future<Map<String, dynamic>?> _loadItem() async {
     final fsItem = await FirebaseService().getEquipmentById(widget.id);
     if (fsItem != null) return fsItem;
+
+    final catalogMatch = defaultCatalogItems.firstWhere(
+      (e) => e['id'] == widget.id || e['name'] == widget.id,
+      orElse: () => <String, dynamic>{},
+    );
+    if (catalogMatch.isNotEmpty) return catalogMatch;
+
     if (_mockDetails.containsKey(widget.id)) {
       return _mockDetails[widget.id];
     }
@@ -185,42 +195,47 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
     // Dynamic matching by string ID
     final lowercaseId = widget.id.toLowerCase();
     if (lowercaseId.contains('tent') || lowercaseId == '9') {
-      return _mockDetails['sample_tent_1'];
+      return defaultCatalogItems.firstWhere((e) => e['category'] == 'Tent', orElse: () => defaultCatalogItems.first);
     }
     if (lowercaseId.contains('decor') || lowercaseId == '10') {
-      return _mockDetails['sample_decor_1'];
+      return defaultCatalogItems.firstWhere((e) => e['category'] == 'Decor', orElse: () => defaultCatalogItems.first);
     }
     if (lowercaseId.contains('food') || lowercaseId.contains('buffet') || lowercaseId == '11') {
-      return _mockDetails['sample_food_1'];
+      return defaultCatalogItems.firstWhere((e) => e['category'] == 'Furniture', orElse: () => defaultCatalogItems.first);
     }
 
-    // Default fallback item
-    return {
-      'id': widget.id,
-      'name': 'Shamiyana Marquee Tent (30x30 ft)',
-      'price': '₹4,500/day',
-      'priceAmount': 4500.0,
-      'emoji': '⛺',
-      'category': 'Tent',
-      'description': 'Waterproof traditional Shamiyana marquee tent with decorative side curtains and ceiling drape.',
-      'rating': '4.9',
-      'vendorId': 'mock_vendor_3',
-    };
+    return defaultCatalogItems.first;
   }
 
   void _addToCart(Map<String, dynamic> item, {bool navigateToCart = false}) {
-    final priceAmount = item['priceAmount'] != null
+    final isHourly = _rentalType == 'hourly';
+    final hourlyRate = item['hourlyRate'] != null
+        ? (item['hourlyRate'] as num).toDouble()
+        : 150.0;
+    final dailyRate = item['priceAmount'] != null
         ? (item['priceAmount'] as num).toDouble()
-        : 1000.0;
+        : (item['pricePerDay'] != null
+            ? (item['pricePerDay'] as num).toDouble()
+            : 1500.0);
+
+    final unitPrice = isHourly ? hourlyRate : dailyRate;
+
+    final imagesList = item['images'];
+    final imageUrl = (imagesList is List && imagesList.isNotEmpty)
+        ? imagesList.first.toString()
+        : (item['imageUrl'] as String? ?? '');
 
     final cartItem = CartItem(
       id: item['id'] as String? ?? widget.id,
       name: item['name'] as String? ?? 'Equipment Item',
-      price: priceAmount,
+      price: unitPrice,
       qty: _quantity,
-      days: _days,
-      emoji: item['emoji'] as String? ?? '⛺',
-      vendorId: item['vendorId'] as String? ?? '',
+      days: isHourly ? 1 : _days,
+      hours: isHourly ? _hours : 0,
+      rentalType: _rentalType,
+      emoji: item['emoji'] as String? ?? '🎪',
+      vendorId: item['vendorId'] as String? ?? 'vendor_sound_pro',
+      imageUrl: imageUrl,
     );
 
     CartService().addItem(cartItem);
@@ -280,20 +295,30 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
           'vendorId': 'mock_vendor_3',
         };
 
-        final priceAmount = item['priceAmount'] != null
+        final isHourly = _rentalType == 'hourly';
+        final hourlyRate = item['hourlyRate'] != null
+            ? (item['hourlyRate'] as num).toDouble()
+            : 150.0;
+        final dailyRate = item['priceAmount'] != null
             ? (item['priceAmount'] as num).toDouble()
-            : 0.0;
-        final rawPriceStr = item['price'] as String? ?? '';
-        final displayPrice = priceAmount > 0
-            ? '₹${priceAmount.toStringAsFixed(0)}/day'
-            : rawPriceStr.isNotEmpty
-                ? rawPriceStr.replaceAll('\$', '₹')
-                : 'Price on request';
+            : (item['pricePerDay'] != null
+                ? (item['pricePerDay'] as num).toDouble()
+                : 1500.0);
+        final unitPrice = isHourly ? hourlyRate : dailyRate;
+        final durationCount = isHourly ? _hours : _days;
+        final calculatedTotal = unitPrice * _quantity * durationCount;
+
         final name = item['name'] as String? ?? 'Shamiyana Marquee Tent (30x30 ft)';
         final emoji = item['emoji'] as String? ?? '⛺';
         final category = item['category'] as String? ?? 'Tent';
         final description = item['description'] as String? ?? 'Waterproof traditional Shamiyana marquee tent with decorative side curtains and ceiling drape.';
         final rating = item['rating'] ?? '4.9';
+        final vendorName = item['vendorName'] as String? ?? 'Verified Vendor Partner';
+
+        final imagesList = item['images'];
+        final firstImage = (imagesList is List && imagesList.isNotEmpty)
+            ? imagesList.first.toString()
+            : (item['imageUrl'] as String? ?? '');
 
         return Scaffold(
           backgroundColor: AppColors.background,
@@ -301,7 +326,7 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
             children: [
               CustomScrollView(
                 slivers: [
-                  // ── App Bar Header with Banner Emoji ─────────────────────────────
+                  // ── App Bar Header with Banner Image ─────────────────────────────
                   SliverAppBar(
                     expandedHeight: 260,
                     pinned: true,
@@ -344,31 +369,58 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                       ),
                     ],
                     flexibleSpace: FlexibleSpaceBar(
-                      background: Container(
-                        decoration: const BoxDecoration(
-                          gradient: AppColors.backgroundGradient,
-                        ),
-                        child: Center(
-                          child: Container(
-                            width: 140,
-                            height: 140,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Color(0x1F4F46E5),
-                                  blurRadius: 30,
-                                  spreadRadius: 5,
+                      background: firstImage.isNotEmpty
+                          ? Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.network(
+                                  firstImage,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    decoration: const BoxDecoration(gradient: AppColors.backgroundGradient),
+                                    child: Center(child: Text(emoji, style: const TextStyle(fontSize: 80))),
+                                  ),
+                                ),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.black.withValues(alpha: 0.3),
+                                        Colors.transparent,
+                                        Colors.black.withValues(alpha: 0.6),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ],
+                            )
+                          : Container(
+                              decoration: const BoxDecoration(
+                                gradient: AppColors.backgroundGradient,
+                              ),
+                              child: Center(
+                                child: Container(
+                                  width: 140,
+                                  height: 140,
+                                  decoration: const BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Color(0x1F4F46E5),
+                                        blurRadius: 30,
+                                        spreadRadius: 5,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Center(
+                                    child: Text(emoji, style: const TextStyle(fontSize: 80)),
+                                  ),
+                                ),
+                              ),
                             ),
-                            child: Center(
-                              child: Text(emoji, style: const TextStyle(fontSize: 80)),
-                            ),
-                          ),
-                        ),
-                      ),
                     ),
                   ),
 
@@ -379,22 +431,45 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Category Badge
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                            decoration: BoxDecoration(
-                              gradient: AppColors.primaryGradient,
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: AppColors.bubbleShadow,
-                            ),
-                            child: Text(
-                              category,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12,
+                          // Category & Vendor Badge
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                decoration: BoxDecoration(
+                                  gradient: AppColors.primaryGradient,
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: AppColors.bubbleShadow,
+                                ),
+                                child: Text(
+                                  category,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                  ),
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.storefront_rounded, size: 14, color: AppColors.primary),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      vendorName,
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 12),
 
@@ -427,23 +502,101 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                               const Icon(Icons.verified_rounded, color: AppColors.primary, size: 18),
                               const SizedBox(width: 4),
                               const Text(
-                                'Verified Vendor Partner',
+                                'Instant Confirmation',
                                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 18),
 
-                          // Price tag
-                          Text(
-                            displayPrice,
-                            style: const TextStyle(
-                              fontSize: 30,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
+                          // Rental Type Toggle (Hourly vs Full-Day)
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () => setState(() => _rentalType = 'hourly'),
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 180),
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: isHourly ? Colors.white : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(10),
+                                        boxShadow: isHourly
+                                            ? const [BoxShadow(color: Color(0x1F0F172A), blurRadius: 6, offset: Offset(0, 2))]
+                                            : null,
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Text(
+                                            '⏱️ Hourly Rental',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: isHourly ? FontWeight.w800 : FontWeight.w600,
+                                              color: isHourly ? AppColors.primary : AppColors.textSecondary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '₹${hourlyRate.toStringAsFixed(0)} / hr',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w800,
+                                              color: isHourly ? AppColors.textPrimary : const Color(0xFF94A3B8),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () => setState(() => _rentalType = 'daily'),
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 180),
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: !isHourly ? Colors.white : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(10),
+                                        boxShadow: !isHourly
+                                            ? const [BoxShadow(color: Color(0x1F0F172A), blurRadius: 6, offset: Offset(0, 2))]
+                                            : null,
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Text(
+                                            '📅 24h Day Pass',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: !isHourly ? FontWeight.w800 : FontWeight.w600,
+                                              color: !isHourly ? AppColors.primary : AppColors.textSecondary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '₹${dailyRate.toStringAsFixed(0)} / day',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w800,
+                                              color: !isHourly ? AppColors.textPrimary : const Color(0xFF94A3B8),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 18),
 
                           // Quantity selector card
                           GlassCard(
@@ -452,7 +605,7 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 const Text(
-                                  'Quantity',
+                                  'Quantity (Units)',
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
@@ -499,15 +652,15 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                           ),
                           const SizedBox(height: 14),
 
-                          // Rental Duration selector card
+                          // Duration selector card (Hours or Days)
                           GlassCard(
                             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Rental Duration',
-                                  style: TextStyle(
+                                Text(
+                                  isHourly ? 'Duration (Hours)' : 'Duration (Days)',
+                                  style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.textPrimary,
@@ -525,15 +678,17 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                                       _QtyBtn(
                                         icon: Icons.remove_rounded,
                                         onTap: () {
-                                          if (_days > 1) {
-                                            setState(() => _days--);
+                                          if (isHourly) {
+                                            if (_hours > 1) setState(() => _hours--);
+                                          } else {
+                                            if (_days > 1) setState(() => _days--);
                                           }
                                         },
                                       ),
                                       Padding(
                                         padding: const EdgeInsets.symmetric(horizontal: 14),
                                         child: Text(
-                                          '$_days day${_days > 1 ? 's' : ''}',
+                                          isHourly ? '$_hours hrs' : '$_days day${_days > 1 ? 's' : ''}',
                                           style: const TextStyle(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w800,
@@ -543,7 +698,13 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                                       ),
                                       _QtyBtn(
                                         icon: Icons.add_rounded,
-                                        onTap: () => setState(() => _days++),
+                                        onTap: () {
+                                          if (isHourly) {
+                                            if (_hours < 24) setState(() => _hours++);
+                                          } else {
+                                            setState(() => _days++);
+                                          }
+                                        },
                                       ),
                                     ],
                                   ),
@@ -587,13 +748,13 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                 ],
               ),
 
-              // ── Bottom Fixed Action Buttons (Add to Cart & Book Now) ───────────
+              // ── Bottom Fixed Action Buttons (Live Total & Book Now) ───────────
               Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                   decoration: const BoxDecoration(
                     color: Colors.white,
                     border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
@@ -607,22 +768,40 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                   ),
                   child: Row(
                     children: [
-                      // Add to Cart (Outline Button)
-                      Expanded(
-                        child: AppButton(
-                          text: 'Add to Cart',
-                          variant: ButtonVariant.outline,
-                          onPressed: () => _addToCart(item),
-                        ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Estimated Total',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                          ),
+                          Text(
+                            '₹${calculatedTotal.toStringAsFixed(0)}',
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.primary),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 14),
-
-                      // Book Now (Filled Gradient Button)
+                      const SizedBox(width: 16),
                       Expanded(
-                        child: AppButton(
-                          text: 'Book Now',
-                          variant: ButtonVariant.primary,
-                          onPressed: () => _addToCart(item, navigateToCart: true),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: AppButton(
+                                text: 'Add Cart',
+                                variant: ButtonVariant.outline,
+                                onPressed: () => _addToCart(item),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: AppButton(
+                                text: 'Book Now',
+                                variant: ButtonVariant.primary,
+                                onPressed: () => _addToCart(item, navigateToCart: true),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],

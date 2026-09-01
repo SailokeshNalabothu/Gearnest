@@ -2,8 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-// ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
+import 'web_notification_stub.dart' if (dart.library.html) 'web_notification_web.dart' as web_notif;
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -24,11 +23,7 @@ class NotificationService {
   Future<bool> requestPermission() async {
     try {
       if (kIsWeb) {
-        if (html.Notification.permission != 'granted') {
-          final res = await html.Notification.requestPermission();
-          return res == 'granted';
-        }
-        return true;
+        return await web_notif.requestWebNotificationPermission();
       }
     } catch (e) {
       debugPrint('Notification permission request error: $e');
@@ -40,13 +35,7 @@ class NotificationService {
   void showSystemNotification({required String title, required String body}) {
     try {
       if (kIsWeb) {
-        if (html.Notification.permission == 'granted') {
-          html.Notification(
-            title,
-            body: body,
-            icon: '/icons/Icon-192.png',
-          );
-        }
+        web_notif.showWebNotification(title, body);
       }
     } catch (e) {
       debugPrint('Error triggering push notification: $e');

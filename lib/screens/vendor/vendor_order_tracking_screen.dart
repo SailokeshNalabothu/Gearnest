@@ -148,12 +148,17 @@ class _VendorOrderTrackingScreenState
                     return _EmptyState(filter: _filterStatus);
                   }
 
-                  return ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
-                    itemCount: orders.length,
-                    itemBuilder: (_, i) => _OrderCard(
-                      order: orders[i],
-                      service: _service,
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 800),
+                      child: ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
+                        itemCount: orders.length,
+                        itemBuilder: (_, i) => _OrderCard(
+                          order: orders[i],
+                          service: _service,
+                        ),
+                      ),
                     ),
                   );
                 },

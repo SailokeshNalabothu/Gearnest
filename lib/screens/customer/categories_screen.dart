@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/widgets.dart';
 import '../../services/firebase_service.dart';
 import '../../models/user_model.dart';
+import '../../utils/catalog_data.dart';
 
 // ── Real-world photo URLs by category/keyword ────────────────────────────
 String _itemImageUrl(String name, String category) {
@@ -373,41 +374,23 @@ class EquipmentListingScreen extends StatefulWidget {
 
 class _EquipmentListingScreenState extends State<EquipmentListingScreen> {
   String _selected = 'All';
-  final _filters = ['All', 'Tent', 'Decor', 'Furniture', 'Sound', 'Lighting', 'Staging', 'AV'];
-
-  final _items = [
-    {'id': '1', 'name': 'Professional PA System 5000W', 'price': '₹1500/day', 'emoji': '🎤', 'rating': '4.8', 'cat': 'Sound'},
-    {'id': '2', 'name': 'LED Stage Lighting Kit', 'price': '₹2000/day', 'emoji': '💡', 'rating': '4.9', 'cat': 'Lighting'},
-    {'id': '3', 'name': 'Portable Stage Platform', 'price': '₹3000/day', 'emoji': '🎭', 'rating': '4.7', 'cat': 'Staging'},
-    {'id': '4', 'name': 'Wireless Microphone Set', 'price': '₹800/day', 'emoji': '🎙️', 'rating': '4.6', 'cat': 'Sound'},
-    {'id': '5', 'name': '4K Projector & Screen', 'price': '₹1200/day', 'emoji': '📽️', 'rating': '4.8', 'cat': 'AV'},
-    {'id': '6', 'name': 'DJ Controller Setup', 'price': '₹1800/day', 'emoji': '🎛️', 'rating': '4.7', 'cat': 'Sound'},
-    {'id': '7', 'name': 'Chiavari Chair Set (50)', 'price': '₹2500/day', 'emoji': '🪑', 'rating': '4.5', 'cat': 'Furniture'},
-    {'id': '8', 'name': 'Moving Head Spot Light', 'price': '₹900/day', 'emoji': '🔦', 'rating': '4.9', 'cat': 'Lighting'},
-    {'id': '9', 'name': 'Shamiyana Tent (30x30 ft)', 'price': '₹4500/day', 'emoji': '⛺', 'rating': '4.9', 'cat': 'Tent'},
-    {'id': '10', 'name': 'Event & Stage Decorations', 'price': '₹8000/day', 'emoji': '💐', 'rating': '4.9', 'cat': 'Decor'},
-    {'id': '11', 'name': 'Buffet Food Tables (Set of 10)', 'price': '₹1500/day', 'emoji': '🍽️', 'rating': '4.7', 'cat': 'Furniture'},
-  ];
+  final _filters = ['All', 'Sound', 'Lighting', 'Tent', 'Staging', 'Decor', 'Furniture', 'AV'];
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _selected == 'All'
-        ? _items
-        : _items.where((i) => i['cat'] == _selected).toList();
-
     return Scaffold(
       body: Column(
         children: [
           GradientHeader(
-            title: 'Equipment',
-            subtitle: '${filtered.length} items available',
+            title: 'Equipment Catalog',
+            subtitle: 'Rent high-grade gear for your events',
             leading: IconButton(
               onPressed: () => context.go('/home'),
               icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
             ),
             trailing: IconButton(
-              onPressed: () {},
-              icon: const Icon(Icons.filter_list_rounded, color: Colors.white),
+              onPressed: () => context.go('/cart'),
+              icon: const Icon(Icons.shopping_cart_outlined, color: Colors.white),
             ),
           ),
           // Filter chips
@@ -454,85 +437,131 @@ class _EquipmentListingScreenState extends State<EquipmentListingScreen> {
           Expanded(
             child: Container(
               decoration: const BoxDecoration(gradient: AppColors.backgroundGradient),
-              child: GridView.builder(
-                padding: const EdgeInsets.all(16),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 1.0,
-                ),
-                itemCount: filtered.length,
-                itemBuilder: (_, i) {
-                  final item = filtered[i];
-                  return GlassCard(
-                    onTap: () => context.go('/equipment-detail/${item['id']}'),
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: SizedBox(
-                            height: 100,
-                            width: double.infinity,
-                            child: Image.network(
+              child: StreamBuilder<List<Map<String, dynamic>>>(
+                stream: FirebaseService().streamEquipmentItems(),
+                builder: (context, snapshot) {
+                  final allItems = (snapshot.data != null && snapshot.data!.isNotEmpty)
+                      ? snapshot.data!
+                      : defaultCatalogItems;
+
+                  final filtered = _selected == 'All'
+                      ? allItems
+                      : allItems.where((i) =>
+                          (i['category'] as String? ?? '').toLowerCase() ==
+                          _selected.toLowerCase()).toList();
+
+                  if (filtered.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.inventory_2_outlined, size: 50, color: Color(0xFF94A3B8)),
+                          const SizedBox(height: 12),
+                          Text(
+                            'No equipment in "$_selected"',
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: AppColors.textPrimary),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  return GridView.builder(
+                    padding: const EdgeInsets.all(16),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 0.76,
+                    ),
+                    itemCount: filtered.length,
+                    itemBuilder: (_, i) {
+                      final item = filtered[i];
+                      final imagesList = item['images'];
+                      final imageUrl = (imagesList is List && imagesList.isNotEmpty)
+                          ? imagesList.first.toString()
+                          : (item['imageUrl'] as String? ??
                               _itemImageUrl(
                                 item['name'] as String? ?? '',
-                                item['cat'] as String? ?? '',
-                              ),
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
-                                color: AppColors.primary.withValues(alpha: 0.08),
-                                child: const Center(
-                                  child: Icon(Icons.image_not_supported_rounded,
-                                      color: AppColors.textSecondary, size: 28),
-                                ),
-                              ),
-                              loadingBuilder: (_, child, prog) => prog == null
-                                  ? child
-                                  : Container(
-                                      color: const Color(0xFFF5F0E8),
-                                      child: const Center(
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: AppColors.primary),
+                                item['category'] as String? ?? '',
+                              ));
+
+                      final hourly = item['hourlyRate'] != null ? '₹${item['hourlyRate']}/hr' : '₹150/hr';
+                      final daily = item['pricePerDay'] != null ? '₹${item['pricePerDay']}/day' : '₹1200/day';
+
+                      return GlassCard(
+                        onTap: () => context.push('/equipment-detail/${item['id']}'),
+                        padding: const EdgeInsets.all(10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: SizedBox(
+                                height: 100,
+                                width: double.infinity,
+                                child: Image.network(
+                                  imageUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    color: AppColors.primary.withValues(alpha: 0.08),
+                                    child: Center(
+                                      child: Text(
+                                        item['emoji'] as String? ?? '🎪',
+                                        style: const TextStyle(fontSize: 32),
                                       ),
                                     ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(item['name'] as String,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                                color: AppColors.textPrimary,
-                                height: 1.2)),
-                        const Spacer(),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text((item['price'] as String? ?? '').replaceAll('\$', '₹'),
-                                style: const TextStyle(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 11)),
-                            Row(children: [
-                              const Icon(Icons.star_rounded,
-                                  color: Colors.amber, size: 12),
-                              Text(' ${item['rating']}',
-                                  style: const TextStyle(
+                            const SizedBox(height: 8),
+                            Text(
+                              item['name'] as String? ?? 'Equipment',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                  color: AppColors.textPrimary,
+                                  height: 1.2),
+                            ),
+                            const Spacer(),
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEFF6FF),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    hourly,
+                                    style: const TextStyle(
                                       fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textSecondary)),
-                            ]),
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF2563EB),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    daily,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ],
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   );
                 },
               ),

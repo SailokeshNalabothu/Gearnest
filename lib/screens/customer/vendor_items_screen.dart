@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/widgets.dart';
 import '../../services/firebase_service.dart';
 import '../../models/user_model.dart';
+import '../../utils/catalog_data.dart';
 
 // ── Real-world photo URLs by category/keyword (Unsplash) ─────────────────────
 String _itemImageUrl(String name, String category) {
@@ -98,29 +99,29 @@ class _VendorItemsScreenState extends State<VendorItemsScreen> {
               // ── Header ──────────────────────────────────────────────────────
               GradientHeader(
                 title: vendor.shopName ?? 'Equipment Catalog',
-                subtitle: 'By ${vendor.name} • ${vendor.location}',
+                subtitle: '${vendor.name} · ${vendor.location}',
                 leading: IconButton(
-                  onPressed: () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      context.go('/home');
-                    }
-                  },
+                  onPressed: () => context.pop(),
                   icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                      color: Colors.white),
+                ),
+                trailing: IconButton(
+                  onPressed: () => context.go('/cart'),
+                  icon: const Icon(Icons.shopping_cart_outlined,
                       color: Colors.white),
                 ),
               ),
 
-              // ── Items from Firestore ─────────────────────────────────────────
+              // ── Items list ──────────────────────────────────────────────────
               Expanded(
                 child: Container(
                   decoration:
                       const BoxDecoration(gradient: AppColors.backgroundGradient),
                   child: StreamBuilder<List<Map<String, dynamic>>>(
-                    stream: service.getEquipmentByVendor(widget.vendorId),
+                    stream: service.streamVendorEquipment(widget.vendorId),
                     builder: (context, itemsSnap) {
-                      if (itemsSnap.connectionState == ConnectionState.waiting) {
+                      if (itemsSnap.connectionState == ConnectionState.waiting &&
+                          !itemsSnap.hasData) {
                         return const Center(
                           child:
                               CircularProgressIndicator(color: AppColors.primary),
@@ -128,47 +129,15 @@ class _VendorItemsScreenState extends State<VendorItemsScreen> {
                       }
 
                       final firestoreItems = itemsSnap.data ?? [];
-                      final sampleItems = [
-                        {
-                          'id': 'sample_tent_1',
-                          'name': 'Shamiyana Marquee Tent (30x30 ft)',
-                          'price': '₹4,500/day',
-                          'priceAmount': 4500.0,
-                          'category': 'Tent',
-                          'emoji': '⛺',
-                          'description': 'Waterproof traditional Shamiyana marquee tent with decorative side curtains and ceiling drape.',
-                          'rating': '4.9',
-                        },
-                        {
-                          'id': 'sample_decor_1',
-                          'name': 'Stage & Floral Decorations',
-                          'price': '₹8,000/day',
-                          'priceAmount': 8000.0,
-                          'category': 'Decor',
-                          'emoji': '💐',
-                          'description': 'Complete wedding & event stage floral decoration with custom theme backdrop and entry arch.',
-                          'rating': '4.9',
-                        },
-                        {
-                          'id': 'sample_food_1',
-                          'name': 'Buffet Food Tables (Set of 10)',
-                          'price': '₹1,500/day',
-                          'priceAmount': 1500.0,
-                          'category': 'Furniture',
-                          'emoji': '🍽️',
-                          'description': '10 heavy-duty stainless steel buffet food tables with elegant satin cloth coverings.',
-                          'rating': '4.7',
-                        },
-                      ];
+                      final matchingCatalogItems = defaultCatalogItems
+                          .where((d) => d['vendorId'] == widget.vendorId)
+                          .toList();
 
-                      final existingNames = firestoreItems
-                          .map((e) => (e['name'] as String? ?? '').toLowerCase())
-                          .toSet();
-                      final allItems = [
-                        ...firestoreItems,
-                        ...sampleItems.where((s) =>
-                            !existingNames.contains((s['name'] as String).toLowerCase())),
-                      ];
+                      final allItems = firestoreItems.isNotEmpty
+                          ? firestoreItems
+                          : (matchingCatalogItems.isNotEmpty
+                              ? matchingCatalogItems
+                              : defaultCatalogItems.take(4).toList());
 
                       if (allItems.isEmpty) {
                         return _EmptyState(

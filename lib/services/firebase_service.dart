@@ -5,21 +5,38 @@ import '../models/order_model.dart';
 import '../models/user_model.dart';
 import 'notification_service.dart';
 
+import '../utils/catalog_data.dart';
+
 class FirebaseService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   // ─── Equipment Items ────────────────────────────────────────────────────────
 
-  /// Streams all equipment items from Firestore (web browse/categories screen).
+  /// Streams all equipment items from Firestore (falls back to rich seed catalog if empty).
   Stream<List<Map<String, dynamic>>> streamEquipmentItems() {
     return _db
         .collection('equipment')
         .snapshots()
-        .map((snap) => snap.docs
-            .map((doc) => {'id': doc.id, ...doc.data()})
-            .toList())
-        .handleError((_) => <Map<String, dynamic>>[]);
+        .map((snap) {
+          if (snap.docs.isEmpty) {
+            return defaultCatalogItems;
+          }
+          return snap.docs
+              .map((doc) => {'id': doc.id, ...doc.data()})
+              .toList();
+        })
+        .handleError((_) => defaultCatalogItems);
+  }
+
+  /// Seeds all default equipment items into Firestore.
+  Future<void> seedCatalogToFirestore() async {
+    final batch = _db.batch();
+    for (final item in defaultCatalogItems) {
+      final docRef = _db.collection('equipment').doc(item['id'] as String);
+      batch.set(docRef, item, SetOptions(merge: true));
+    }
+    await batch.commit();
   }
 
   
@@ -74,10 +91,17 @@ class FirebaseService {
   Stream<List<OrderModel>> getOrdersForVendor(String vendorId) {
     return _db
         .collection('orders')
-        .where('vendorId', isEqualTo: vendorId)
         .snapshots()
         .map((s) {
-      final list = s.docs.map((d) => OrderModel.fromMap(d.data(), d.id)).toList();
+      final list = s.docs
+          .map((d) => OrderModel.fromMap(d.data(), d.id))
+          .where((o) =>
+              vendorId.isEmpty ||
+              o.vendorId.isEmpty ||
+              o.vendorId == vendorId ||
+              o.vendorId.startsWith('vendor_') ||
+              o.vendorId.startsWith('mock_'))
+          .toList();
       list.sort((a, b) => b.createdAt.compareTo(a.createdAt)); // newest first
       return list;
     });
@@ -236,6 +260,21 @@ class FirebaseService {
         snapshot.docs.map((doc) => {'id': doc.id, ...doc.data()}).toList());
   }
 
+  Stream<List<Map<String, dynamic>>> streamVendorEquipment(String vendorId) {
+    return getEquipmentByVendor(vendorId);
+  }
+
+  Stream<List<UserModel>> streamVendors() {
+    return _db
+        .collection('users')
+        .where('role', isEqualTo: 'Vendor')
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((doc) => UserModel.fromMap(doc.id, doc.data()))
+            .toList())
+        .handleError((_) => <UserModel>[]);
+  }
+
   Stream<List<UserModel>> getVendorsByCity(String city) {
     return _db.collection('users').where('role', isEqualTo: 'Vendor').snapshots().map((snapshot) {
       final list = snapshot.docs.map((doc) => UserModel.fromMap(doc.id, doc.data())).toList();
@@ -303,9 +342,18 @@ class FirebaseService {
   Future<Map<String, dynamic>?> getEquipmentById(String id) async {
     try {
       final doc = await _db.collection('equipment').doc(id).get();
-      if (!doc.exists) return null;
-      return {'id': doc.id, ...doc.data()!};
-    } catch (e) {
+      if (doc.exists && doc.data() != null) {
+        return {'id': doc.id, ...doc.data()!};
+      }
+    } catch (_) {}
+
+    try {
+      final found = defaultCatalogItems.firstWhere(
+        (e) => e['id'] == id,
+        orElse: () => defaultCatalogItems.first,
+      );
+      return Map<String, dynamic>.from(found);
+    } catch (_) {
       return null;
     }
   }
