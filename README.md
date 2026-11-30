@@ -1,118 +1,146 @@
 <div align="center">
 
-# 🎬 GearNest
+<img src="assets/banner.svg" width="100%" alt="GearNest: equipment rental and marketplace platform" />
 
-### *Enterprise-Grade Multi-Tenant Equipment Rental & Marketplace Platform*
+<br/>
 
-[![Flutter Version](https://img.shields.io/badge/Flutter-3.27+-02569B?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
-[![Dart Version](https://img.shields.io/badge/Dart-3.6+-0175C2?style=for-the-badge&logo=dart&logoColor=white)](https://dart.dev)
-[![Firebase](https://img.shields.io/badge/Firebase-Firestore%20%7C%20Auth-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)](https://firebase.google.com)
-[![Android SDK](https://img.shields.io/badge/Android-SDK%2036%20%7C%20AGP%208.11-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
-[![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Web%20%7C%20iOS%20%7C%20Desktop-4285F4?style=for-the-badge)](https://flutter.dev/multi-platform)
-[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.27.0-02569B?style=for-the-badge&logo=flutter&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-%E2%89%A53.6.0-0175C2?style=for-the-badge&logo=dart&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
+![Android SDK](https://img.shields.io/badge/Android%20SDK-34%E2%80%9336-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Web-0A84FF?style=for-the-badge)
+![License](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)
 
-<p align="center">
-  <b>Seamlessly connecting filmmakers, photographers, and studios with trusted equipment vendors.</b><br>
-  Real-time inventory synchronization, dynamic hourly/daily pricing engines, live order tracking state machines, and cross-platform native performance.
-</p>
+**Enterprise-grade multi-tenant equipment rental and marketplace platform**
 
----
+*Seamlessly connecting filmmakers, photographers, and studios with trusted equipment vendors.*
+
+Real-time inventory synchronization, dynamic hourly/daily pricing engines, live order tracking state machines, and cross-platform native performance.
 
 </div>
 
-## 📌 Table of Contents
+---
 
-- [Executive Architectural Summary](#-executive-architectural-summary)
-- [Key Features & Business Logic](#-key-features--business-logic)
-- [System Architecture & Design Patterns](#-system-architecture--design-patterns)
-- [Repository File Structure](#-repository-file-structure)
-- [Database Schema (Cloud Firestore)](#-database-schema-cloud-firestore)
-- [Getting Started & Local Development](#-getting-started--local-development)
-- [Building for Production (Android APK & Web)](#-building-for-production-android-apk--web)
-- [Security & Authentication Flow](#-security--authentication-flow)
-- [Engineering Standards & CI/CD](#-engineering-standards--cicd)
-- [License & Authors](#-license--authors)
+<details open>
+<summary><b>📌 Table of Contents</b></summary>
+<br/>
+
+1. [Executive Architectural Summary](#executive-architectural-summary)
+2. [Key Features & Business Logic](#key-features--business-logic)
+3. [System Architecture & Design Patterns](#system-architecture--design-patterns)
+4. [Repository File Structure](#repository-file-structure)
+5. [Database Schema (Cloud Firestore)](#database-schema-cloud-firestore)
+6. [Getting Started & Local Development](#getting-started--local-development)
+7. [Building for Production](#building-for-production)
+8. [Security & Authentication Flow](#security--authentication-flow)
+9. [Engineering Standards & CI/CD](#engineering-standards--cicd)
+10. [License & Authors](#license--authors)
+
+</details>
 
 ---
 
-## 🏛 Executive Architectural Summary
+## Executive Architectural Summary
 
-**GearNest** is built to solve high-friction asset utilization in creative and industrial equipment rentals. The system is designed with a **dual-persona architecture**:
+GearNest is built to solve high-friction asset utilization in creative and industrial equipment rentals. The system is designed with a **dual-persona architecture**:
 
-1. **Customer Portal (Renters):** Streamlined discovery catalog, multi-criteria filtering, live price calculation across hourly micro-rentals and multi-day packages, shopping cart management, escrow checkout, and real-time shipment/delivery telemetry.
-2. **Vendor Operations Hub (Equipment Owners):** Dedicated inventory management portal, listing creation with granular hourly/daily rates, real-time inbound order dispatch, and 1-click stage advancement (`Pending` ➔ `Confirmed` ➔ `Out for Delivery` ➔ `Delivered`).
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**🛒 Customer Portal (Renters)**
+
+- Streamlined discovery catalog
+- Multi-criteria filtering
+- Live price calculation across hourly micro-rentals and multi-day packages
+- Shopping cart management
+- Escrow checkout
+- Real-time shipment/delivery telemetry
+
+</td>
+<td width="50%" valign="top">
+
+**🏪 Vendor Operations Hub (Equipment Owners)**
+
+- Dedicated inventory management portal
+- Listing creation with granular hourly/daily rates
+- Real-time inbound order dispatch
+- 1-click stage advancement:<br/>`Pending ➔ Confirmed ➔ Out for Delivery ➔ Delivered`
+
+</td>
+</tr>
+</table>
 
 ### ⚡ True Omnichannel Synchronization
+
 Both the **Native Android Application** and the **SaaS Web Portal** communicate directly with Google Cloud Firestore's reactive WebSocket stream layer. Modifications made on any client (e.g. an order placed on Android) instantly propagate and update the Vendor Web Console in real-time with zero polling overhead.
 
-```mermaid
-graph TD
-    subgraph "Clients"
-        A[Android Native App]
-        B[Responsive SaaS Web App]
-    end
-
-    subgraph "Firebase Cloud Infrastructure"
-        C[Firebase Auth / OAuth 2.0 Google SSO]
-        D[Cloud Firestore Reactive Database]
-        E[Firebase Cloud Storage]
-    end
-
-    subgraph "Domain & Logic Engine"
-        F[Dynamic Pricing Engine<br/>Hourly vs. 24h Day Pass]
-        G[Order State Machine<br/>Pending -> Confirmed -> Delivery -> Done]
-        H[Role Guard Router<br/>Vendor vs Customer Access Control]
-    end
-
-    A <-->|Real-Time Streams| D
-    B <-->|Real-Time Streams| D
-    A <-->|Token Exchange| C
-    B <-->|Token Exchange| C
-    D --- F
-    D --- G
-    C --- H
-```
+<div align="center">
+<img src="assets/architecture.svg" width="100%" alt="Android app and Web portal exchanging real-time data with Cloud Firestore, with Firebase Auth above" />
+</div>
 
 ---
 
-## 🚀 Key Features & Business Logic
+## Key Features & Business Logic
 
 ### 1. Unified Authentication & Intelligent Role Routing
-- **Google OAuth 2.0 Single Sign-On + Email/Password:** Integrated via `firebase_auth` and `google_sign_in`.
-- **RBAC (Role-Based Access Control):** Automatic verification of user persona (`customer` vs `vendor`). Upon authentication, users are dynamically routed to their specialized environment without exposing administrative vendor tooling to general consumers.
+
+- **Google OAuth 2.0 Single Sign-On + Email/Password** — integrated via `firebase_auth` and `google_sign_in`.
+- **RBAC (Role-Based Access Control)** — automatic verification of user persona (`customer` vs `vendor`). Upon authentication, users are dynamically routed to their specialized environment without exposing administrative vendor tooling to general consumers.
 
 ### 2. High-Precision Rental Engine
-- **Hourly vs. Daily Durations:** Customers can toggle between flexible hourly slots (1–24 hours) or multi-day leases.
-- **Dynamic Cost Calculation:** Auto-computes subtotals, security deposits, GST/tax breakdowns, and platform escrow fees in real time prior to order dispatch.
+
+- **Hourly vs. Daily Durations** — customers can toggle between flexible hourly slots (1–24 hours) or multi-day leases.
+- **Dynamic Cost Calculation** — auto-computes subtotals, security deposits, GST/tax breakdowns, and platform escrow fees in real time prior to order dispatch.
 
 ### 3. Real-Time Order Lifecycle & Delivery Telemetry
-- **State Machine Workflow:**
-  - `pending` ➔ Order submitted by customer, awaiting vendor confirmation.
-  - `confirmed` ➔ Vendor accepted order, reserved hardware.
-  - `out_for_delivery` ➔ Logistics dispatched with active tracking.
-  - `delivered` / `completed` ➔ Equipment in customer possession / returned.
-- **Bi-Directional Status Updates:** Vendors trigger transitions with 1-click action buttons, immediately reflecting on the customer's visual step-progress tracker.
+
+<div align="center">
+<img src="assets/order-flow.svg" width="100%" alt="Order lifecycle: pending, confirmed, out for delivery, delivered" />
+</div>
+
+<br/>
+
+| Status | Meaning |
+|---|---|
+| `pending` | Order submitted by customer, awaiting vendor confirmation. |
+| `confirmed` | Vendor accepted order, reserved hardware. |
+| `out_for_delivery` | Logistics dispatched with active tracking. |
+| `delivered` / `completed` | Equipment in customer possession / returned. |
+
+**Bi-directional status updates:** vendors trigger transitions with 1-click action buttons, immediately reflecting on the customer's visual step-progress tracker.
 
 ### 4. Enterprise SaaS Aesthetics
-- Modern dark mesh palette (`#070B14`, `#0D1527`, `#0A84FF`).
+
+- Modern dark mesh palette:
+
+  ![#070B14](https://img.shields.io/badge/%23070B14-070B14?style=flat-square)
+  ![#0D1527](https://img.shields.io/badge/%230D1527-0D1527?style=flat-square)
+  ![#0A84FF](https://img.shields.io/badge/%230A84FF-0A84FF?style=flat-square)
+
 - Glassmorphic card surfaces with subtle radial glows and zero layout overflows.
 - Fully responsive breakpoints designed for mobile screens, tablets, and ultra-wide desktop monitors.
 
 ---
 
-## 🏗 System Architecture & Design Patterns
+## System Architecture & Design Patterns
 
-The codebase is engineered adhering to **Clean Architecture** and SOLID design principles:
+The codebase is engineered adhering to **Clean Architecture** and **SOLID** design principles:
 
-- **Presentation Layer (`lib/screens/`, `lib/widgets/`):** Composed of decoupled, state-driven widgets utilizing `StreamBuilder` and `ValueListenableBuilder` for high rendering performance.
-- **Service & Domain Layer (`lib/services/`):** Encapsulated singletons managing database operations (`FirebaseService`), cart mutations (`CartService`), and platform-agnostic push notifications (`NotificationService`).
-- **Data & Model Layer (`lib/models/`, `lib/utils/`):** Immutable data contracts with serialization/deserialization helpers for Firestore document snapshots.
-- **Routing (`lib/router.dart`):** Declarative routing powered by `go_router` supporting deep linking, path parameters, and query parameters.
-- **Platform Abstraction Layer:** Cross-platform conditional compilation stubs (`web_notification_stub.dart` vs `web_notification_web.dart`) preventing native VM crashes when running on Android/iOS.
+| Layer | Location | Responsibility |
+|---|---|---|
+| **Presentation** | `lib/screens/`, `lib/widgets/` | Decoupled, state-driven widgets using `StreamBuilder` and `ValueListenableBuilder` for high rendering performance. |
+| **Service & Domain** | `lib/services/` | Encapsulated singletons managing database operations (`FirebaseService`), cart mutations (`CartService`), and platform-agnostic push notifications (`NotificationService`). |
+| **Data & Model** | `lib/models/`, `lib/utils/` | Immutable data contracts with serialization/deserialization helpers for Firestore document snapshots. |
+| **Routing** | `lib/router.dart` | Declarative routing powered by `go_router` supporting deep linking, path parameters, and query parameters. |
+| **Platform Abstraction** | `web_notification_stub.dart` / `web_notification_web.dart` | Conditional compilation stubs preventing native VM crashes when running on Android/iOS. |
 
 ---
 
-## 📂 Repository File Structure
+## Repository File Structure
+
+<details>
+<summary><b>📂 Click to expand the project tree</b></summary>
 
 ```text
 gearnest/
@@ -122,6 +150,7 @@ gearnest/
 │   │   └── google-services.json    # Firebase Android credentials
 │   └── settings.gradle             # Plugin repositories & Gradle version bindings
 ├── web/                            # Flutter Web host harness & manifest
+├── assets/                         # README animations (banner, architecture, order flow, footer)
 ├── lib/
 │   ├── firebase_options.dart       # FlutterFire auto-generated environment targets
 │   ├── main.dart                   # Application bootstrap & Firebase initialization
@@ -171,86 +200,110 @@ gearnest/
 └── README.md                       # Master technical documentation
 ```
 
----
-
-## 🗄 Database Schema (Cloud Firestore)
-
-GearNest relies on structured NoSQL collections designed for high concurrent read/write throughput:
-
-### `users` Collection
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `uid` | `string` | Firebase Auth UID (Primary Key) |
-| `email` | `string` | User email address |
-| `displayName`| `string` | Full name / Business name |
-| `role` | `string` | Role identifier: `'customer'` \| `'vendor'` \| `'admin'` |
-| `phone` | `string` | Contact phone number |
-| `createdAt` | `timestamp` | ISO timestamp of account creation |
-
-### `equipment` Collection
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `id` | `string` | Unique asset ID |
-| `vendorId` | `string` | Owner UID from `users` |
-| `name` | `string` | Asset title (e.g. *Sony FX3 Cinema Line*) |
-| `category` | `string` | Taxonomy classification (*Cameras*, *Lenses*, *Drones*, etc.) |
-| `pricePerHour`| `number` | Hourly rental rate in INR (₹) |
-| `pricePerDay` | `number` | 24-Hour full-day rate in INR (₹) |
-| `rating` | `number` | Aggregate review score (0.0 – 5.0) |
-| `imageUrl` | `string` | Primary display asset URI |
-| `available` | `boolean` | Real-time availability flag |
-
-### `orders` Collection
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `orderId` | `string` | Unique transaction ID |
-| `customerId` | `string` | Renter UID |
-| `vendorId` | `string` | Equipment provider UID |
-| `items` | `array<map>` | Line items containing equipment snapshots & quantities |
-| `rentalDuration` | `map` | `{ "type": "hourly" | "daily", "units": int }` |
-| `totalAmount`| `number` | Final billing amount including deposits and fees |
-| `status` | `string` | Lifecycle: `'pending'` ➔ `'confirmed'` ➔ `'out_for_delivery'` ➔ `'delivered'` |
-| `timestamp` | `timestamp` | Order placement timestamp |
+</details>
 
 ---
 
-## 💻 Getting Started & Local Development
+## Database Schema (Cloud Firestore)
+
+GearNest relies on structured NoSQL collections designed for high concurrent read/write throughput.
+
+<details open>
+<summary><b>👤 <code>users</code> Collection</b></summary>
+<br/>
+
+| Field | Type | Description |
+|---|---|---|
+| `uid` | string | Firebase Auth UID (Primary Key) |
+| `email` | string | User email address |
+| `displayName` | string | Full name / Business name |
+| `role` | string | Role identifier: `'customer'` \| `'vendor'` \| `'admin'` |
+| `phone` | string | Contact phone number |
+| `createdAt` | timestamp | Timestamp of account creation |
+
+</details>
+
+<details>
+<summary><b>🎥 <code>equipment</code> Collection</b></summary>
+<br/>
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | Unique asset ID |
+| `vendorId` | string | Owner UID from `users` |
+| `name` | string | Asset title (e.g. *Sony FX3 Cinema Line*) |
+| `category` | string | Taxonomy classification (Cameras, Lenses, Drones, etc.) |
+| `pricePerHour` | number | Hourly rental rate in INR (₹) |
+| `pricePerDay` | number | 24-hour full-day rate in INR (₹) |
+| `rating` | number | Aggregate review score (0.0 – 5.0) |
+| `imageUrl` | string | Primary display asset URI |
+| `available` | boolean | Real-time availability flag |
+
+</details>
+
+<details>
+<summary><b>📦 <code>orders</code> Collection</b></summary>
+<br/>
+
+| Field | Type | Description |
+|---|---|---|
+| `orderId` | string | Unique transaction ID |
+| `customerId` | string | Renter UID |
+| `vendorId` | string | Equipment provider UID |
+| `items` | array&lt;map&gt; | Line items containing equipment snapshots & quantities |
+| `rentalDuration` | map | `{ type: "hourly" \| "daily", value: number }` |
+| `totalAmount` | number | Final billing amount including deposits and fees |
+| `status` | string | Lifecycle: `'pending'` ➔ `'confirmed'` ➔ `'out_for_delivery'` ➔ `'delivered'` |
+| `timestamp` | timestamp | Order placement timestamp |
+
+</details>
+
+---
+
+## Getting Started & Local Development
 
 ### Prerequisites
-- **Flutter SDK:** version `>=3.27.0` ([Install Guide](https://flutter.dev/docs/get-started/install))
-- **Dart SDK:** version `>=3.6.0`
-- **Java Development Kit (JDK):** version `17` or `21`
-- **Android SDK:** Platform API level `34`–`36`
-- **Firebase Account & CLI:** ([Firebase Console](https://console.firebase.google.com/))
+
+| Requirement | Version |
+|---|---|
+| Flutter SDK | `>=3.27.0` ([Install Guide](https://docs.flutter.dev/get-started/install)) |
+| Dart SDK | `>=3.6.0` |
+| Java Development Kit (JDK) | 17 or 21 |
+| Android SDK | Platform API level 34–36 |
+| Firebase Account & CLI | [Firebase Console](https://console.firebase.google.com/) |
 
 ### 1. Clone the Repository
+
 ```bash
 git clone https://github.com/SailokeshNalabothu/Gearnest.git
 cd Gearnest
 ```
 
 ### 2. Install Dependencies
+
 ```bash
 flutter pub get
 ```
 
 ### 3. Launch Development Server
 
-#### Running on Web (Chrome):
+**Web (Chrome):**
+
 ```bash
 flutter run -d chrome
 ```
 
-#### Running on Android Emulator / Physical Device:
+**Android Emulator / Physical Device:**
+
 ```bash
 flutter run -d android
 ```
 
 ---
 
-## 📦 Building for Production
+## Building for Production
 
-### Android Application Package (APK)
+### 🤖 Android Application Package (APK)
 
 ```bash
 # Build production-ready release APK
@@ -260,7 +313,7 @@ flutter build apk --release
 # build/app/outputs/flutter-apk/app-release.apk
 ```
 
-### Web Application Bundle
+### 🌐 Web Application Bundle
 
 ```bash
 # Compile optimized single-page web bundle
@@ -272,24 +325,26 @@ flutter build web --release --web-renderer canvaskit
 
 ---
 
-## 🔒 Security & Authentication Flow
+## Security & Authentication Flow
 
-1. **Client-Side Auth Guard:** Routes defined in [router.dart](file:///c:/Users/sailo/Desktop/Projects/gearnest/lib/router.dart) inspect the active `FirebaseAuth.instance.currentUser` state before rendering protected endpoints (`/vendor-dashboard`, `/order-tracking`, `/cart`).
-2. **Data Isolation:** Queries in [firebase_service.dart](file:///c:/Users/sailo/Desktop/Projects/gearnest/lib/services/firebase_service.dart) partition vendor equipment catalog operations by `vendorId`, ensuring strict multi-tenant isolation.
-3. **Escrow Simulation:** Checkout logic holds transactions in an intermediate authorization state until vendor delivery confirmation is recorded on-chain in Firestore.
-
----
-
-## 🛠 Engineering Standards & CI/CD
-
-- **Static Code Analysis:** Strict lint rules enforced via `flutter_lints` ([analysis_options.yaml](file:///c:/Users/sailo/Desktop/Projects/gearnest/analysis_options.yaml)).
-- **AOT Compilation:** Production builds leverage Dart ahead-of-time compilation with tree-shaken font and icon assets for minimal bundle size and sub-second load times.
-- **Deterministic Versioning:** All dependencies locked via `pubspec.lock` ensuring reproducible continuous integration pipelines.
+- **Client-Side Auth Guard** — routes defined in `router.dart` inspect the active `FirebaseAuth.instance.currentUser` state before rendering protected endpoints (`/vendor-dashboard`, `/order-tracking`, `/cart`).
+- **Data Isolation** — queries in `firebase_service.dart` partition vendor equipment catalog operations by `vendorId`, ensuring strict multi-tenant isolation.
+- **Escrow Simulation** — checkout logic holds transactions in an intermediate authorization state until vendor delivery confirmation is recorded in Firestore.
 
 ---
 
-## 📄 License & Authors
+## Engineering Standards & CI/CD
 
-Distributed under the **MIT License**. See `LICENSE` for more information.
+- **Static Code Analysis** — strict lint rules enforced via `flutter_lints` (`analysis_options.yaml`).
+- **AOT Compilation** — production builds leverage Dart ahead-of-time compilation with tree-shaken font and icon assets for minimal bundle size and fast load times.
+- **Deterministic Versioning** — all dependencies locked via `pubspec.lock`, ensuring reproducible continuous integration pipelines.
 
-Developed with ❤️ by **[Sailokesh Nalabothu](https://github.com/SailokeshNalabothu)** and the GearNest Engineering Team.
+---
+
+## License & Authors
+
+Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more information.
+
+Developed with ❤️ by **[Sailokesh Nalabothu](https://github.com/SailokeshNalabothu)** and the GearNest Engineering Team. If GearNest helped you, consider leaving a ⭐
+
+<img src="assets/footer.svg" width="100%" alt="GearNest, built with Flutter and Firebase" />

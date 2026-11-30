@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 170" role="img" aria-labelledby="title description">
+  <title id="title">GearNest footer</title>
+  <desc id="description">Three slowly moving blue waves and the GearNest creator credit.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#0d1728"/><stop offset="1" stop-color="#070b14"/></linearGradient>
+    <linearGradient id="wave1" x2="0" y2="1"><stop stop-color="#0a84ff" stop-opacity=".35"/><stop offset="1" stop-color="#0a84ff" stop-opacity=".04"/></linearGradient>
+    <linearGradient id="wave2" x2="0" y2="1"><stop stop-color="#37a9ff" stop-opacity=".3"/><stop offset="1" stop-color="#37a9ff" stop-opacity=".04"/></linearGradient>
+    <linearGradient id="wave3" x2="0" y2="1"><stop stop-color="#76c5ff" stop-opacity=".24"/><stop offset="1" stop-color="#76c5ff" stop-opacity=".03"/></linearGradient>
+  </defs>
+  <rect width="1200" height="170" rx="18" fill="url(#bg)"/>
+  <path d="M-100 74C80 23 190 124 370 74S660 24 840 74s290 51 470 0v110H-100Z" fill="url(#wave1)">
+    <animateTransform attributeName="transform" type="translate" values="0 0;-70 0;0 0" dur="16s" repeatCount="indefinite"/>
+  </path>
+  <path d="M-100 93C80 143 190 43 370 93s290 50 470 0 290-50 470 0v91H-100Z" fill="url(#wave2)">
+    <animateTransform attributeName="transform" type="translate" values="-35 0;35 0;-35 0" dur="20s" repeatCount="indefinite"/>
+  </path>
+  <path d="M-100 110C80 65 190 152 370 110s290-44 470 0 290 44 470 0v74H-100Z" fill="url(#wave3)">
+    <animateTransform attributeName="transform" type="translate" values="30 0;-30 0;30 0" dur="24s" repeatCount="indefinite"/>
+  </path>
+  <text x="600" y="139" text-anchor="middle" fill="#d5e9fb" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="600">Built for creators, powered by GearNest</text>
+  <text x="600" y="158" text-anchor="middle" fill="#718ba5" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11" letter-spacing="1">MADE WITH ♥ BY SAILOKESH NALABOTHU &amp; THE GEARNEST ENGINEERING TEAM</text>
+</svg>

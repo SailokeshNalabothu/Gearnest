@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" role="img" aria-labelledby="title description">
+  <title id="title">GearNest order lifecycle</title>
+  <desc id="description">An animated glowing indicator travels through Pending, Confirmed, Out for Delivery, and Delivered before looping back to Pending.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0c1728"/><stop offset="1" stop-color="#070b14"/></linearGradient>
+    <linearGradient id="track"><stop stop-color="#17406a"/><stop offset=".5" stop-color="#25527b"/><stop offset="1" stop-color="#17406a"/></linearGradient>
+    <filter id="glow" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="1200" height="280" rx="22" fill="url(#bg)"/>
+  <text x="600" y="43" text-anchor="middle" fill="#7998b8" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" letter-spacing="3">EVERY ORDER, EVERY STEP</text>
+  <path d="M110 128H1090" stroke="url(#track)" stroke-width="5" stroke-linecap="round"/>
+  <path d="M110 128H1090" stroke="#39a9ff" stroke-opacity=".4" stroke-width="2" stroke-dasharray="5 13"/>
+  <g font-family="Inter,Segoe UI,Arial,sans-serif" text-anchor="middle">
+    <g>
+      <circle cx="110" cy="128" r="24" fill="#0c1929" stroke="#477499" stroke-width="3"/>
+      <circle cx="110" cy="128" r="7" fill="#85b5dc"/>
+      <text x="110" y="185" fill="#dceeff" font-size="16" font-weight="700">Pending</text>
+      <text x="110" y="207" fill="#819ab2" font-size="12">Order received</text>
+      <circle cx="110" cy="128" r="30" fill="none" stroke="#52b7ff" stroke-width="2" opacity="0"><animate attributeName="r" values="25;40" dur="8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="8s" repeatCount="indefinite"/></circle>
+      <circle cx="110" cy="128" r="23" fill="none" stroke="#52b7ff" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;1;0;0" keyTimes="0;.03;.15;1" dur="8s" repeatCount="indefinite"/></circle>
+    </g>
+    <g>
+      <circle cx="435" cy="128" r="24" fill="#0c1929" stroke="#477499" stroke-width="3"/>
+      <circle cx="435" cy="128" r="7" fill="#85b5dc"/>
+      <text x="435" y="185" fill="#dceeff" font-size="16" font-weight="700">Confirmed</text>
+      <text x="435" y="207" fill="#819ab2" font-size="12">Vendor reserved gear</text>
+      <circle cx="435" cy="128" r="30" fill="none" stroke="#52b7ff" stroke-width="2" opacity="0"><animate attributeName="r" values="25;40" dur="8s" begin="2s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="8s" begin="2s" repeatCount="indefinite"/></circle>
+      <circle cx="435" cy="128" r="23" fill="none" stroke="#52b7ff" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;1;0;0" keyTimes="0;.03;.15;1" dur="8s" begin="2s" repeatCount="indefinite"/></circle>
+    </g>
+    <g>
+      <circle cx="765" cy="128" r="24" fill="#0c1929" stroke="#477499" stroke-width="3"/>
+      <circle cx="765" cy="128" r="7" fill="#85b5dc"/>
+      <text x="765" y="185" fill="#dceeff" font-size="16" font-weight="700">Out for Delivery</text>
+      <text x="765" y="207" fill="#819ab2" font-size="12">On the way to you</text>
+      <circle cx="765" cy="128" r="30" fill="none" stroke="#52b7ff" stroke-width="2" opacity="0"><animate attributeName="r" values="25;40" dur="8s" begin="4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="8s" begin="4s" repeatCount="indefinite"/></circle>
+      <circle cx="765" cy="128" r="23" fill="none" stroke="#52b7ff" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;1;0;0" keyTimes="0;.03;.15;1" dur="8s" begin="4s" repeatCount="indefinite"/></circle>
+    </g>
+    <g>
+      <circle cx="1090" cy="128" r="24" fill="#0c1929" stroke="#477499" stroke-width="3"/>
+      <circle cx="1090" cy="128" r="7" fill="#85b5dc"/>
+      <text x="1090" y="185" fill="#dceeff" font-size="16" font-weight="700">Delivered</text>
+      <text x="1090" y="207" fill="#819ab2" font-size="12">Rental complete</text>
+      <circle cx="1090" cy="128" r="30" fill="none" stroke="#52b7ff" stroke-width="2" opacity="0"><animate attributeName="r" values="25;40" dur="8s" begin="6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="8s" begin="6s" repeatCount="indefinite"/></circle>
+      <circle cx="1090" cy="128" r="23" fill="none" stroke="#52b7ff" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;1;0;0" keyTimes="0;.03;.15;1" dur="8s" begin="6s" repeatCount="indefinite"/></circle>
+    </g>
+  </g>
+  <circle r="10" fill="#8bd5ff" filter="url(#glow)">
+    <animateMotion dur="8s" repeatCount="indefinite" path="M110 128H1090"/>
+  </circle>
+  <circle r="3" fill="#fff">
+    <animateMotion dur="8s" repeatCount="indefinite" path="M110 128H1090"/>
+  </circle>
+  <text x="600" y="252" text-anchor="middle" fill="#5f7893" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11" letter-spacing="2">LIVE STATUS UPDATES • CUSTOMER &amp; VENDOR IN SYNC</text>
+</svg>
