@@ -19,11 +19,11 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       # ── Python setup ──────────────────────────────────────────────────────
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: 'pip'
@@ -43,12 +43,12 @@ jobs:
       # ── Chrome / ChromeDriver ─────────────────────────────────────────────
       - name: Install Google Chrome
         run: |
-          wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub \
-            | sudo apt-key add -
-          echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" \
-            | sudo tee /etc/apt/sources.list.d/google-chrome.list
-          sudo apt-get update -q
-          sudo apt-get install -y google-chrome-stable
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get update -q
+            sudo apt-get install -y /tmp/google-chrome.deb
+            rm -f /tmp/google-chrome.deb
+          fi
           google-chrome --version
 
       # ── Flutter Web build ─────────────────────────────────────────────────
@@ -86,7 +86,7 @@ jobs:
       # ── Upload artifacts ──────────────────────────────────────────────────
       - name: Upload Selenium XLSX Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: selenium-xlsx-report
           path: "apium testing/E2E_Test_Report_EventSphere_*.xlsx"
@@ -94,7 +94,7 @@ jobs:
 
       - name: Upload Selenium HTML Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: selenium-html-report
           path: "apium testing/selenium_report.html"
@@ -109,10 +109,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: 'pip'
@@ -152,7 +152,7 @@ jobs:
       # ── Upload artifacts ──────────────────────────────────────────────────
       - name: Upload Appium XLSX Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: appium-xlsx-report
           path: "apium testing/E2E_Test_Report_EventSphere_*.xlsx"
@@ -160,7 +160,7 @@ jobs:
 
       - name: Upload Appium HTML Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: appium-html-report
           path: "apium testing/appium_report.html"
@@ -175,10 +175,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -198,7 +198,7 @@ jobs:
 
       - name: Upload Backend XLSX Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: backend-test-report
           path: backend/automated_test/Backend_Test_Report_EventSphere_*.xlsx
@@ -206,7 +206,7 @@ jobs:
 
       - name: Upload Frontend XLSX Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: frontend-test-report
           path: frontend_test/Frontend_Test_Report_EventSphere_*.xlsx
@@ -214,7 +214,7 @@ jobs:
 
       - name: Upload Backend Load Test XLSX Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: load-test-report
           path: backend/automated_test/Load_Test_Report_EventSphere_*.xlsx
