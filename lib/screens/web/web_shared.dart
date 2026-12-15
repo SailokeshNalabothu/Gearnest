@@ -54,7 +54,7 @@ class _WebFormFieldState extends State<WebFormField> {
             letterSpacing: 0.1,
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 4),
         Focus(
           onFocusChange: (f) => setState(() => _focused = f),
           child: AnimatedContainer(
@@ -137,7 +137,7 @@ class _WebFormFieldState extends State<WebFormField> {
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 13,
-                  vertical: 12,
+                  vertical: 10.5,
                 ),
               ),
             ),
@@ -247,7 +247,7 @@ class WebAuthScaffold extends StatelessWidget {
                                 physics: const BouncingScrollPhysics(),
                                 padding: EdgeInsets.symmetric(
                                   horizontal: isWide ? 32 : 18,
-                                  vertical: 10,
+                                  vertical: 6,
                                 ),
                                 child: ConstrainedBox(
                                   constraints:
@@ -257,8 +257,8 @@ class WebAuthScaffold extends StatelessWidget {
                                     children: [
                                       Container(
                                         padding: EdgeInsets.symmetric(
-                                          horizontal: isWide ? 28 : 20,
-                                          vertical: isWide ? 22 : 18,
+                                          horizontal: isWide ? 26 : 20,
+                                          vertical: isWide ? 18 : 16,
                                         ),
                                         decoration: BoxDecoration(
                                           color: Colors.white,

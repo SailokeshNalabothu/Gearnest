@@ -118,67 +118,74 @@ class _WebSignupScreenState extends State<WebSignupScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE0F2FE),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.auto_awesome_rounded,
-                          size: 11,
-                          color: Color(0xFF0284C7),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'CREATE WORKSPACE',
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Create Account',
                           style: GoogleFonts.plusJakartaSans(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0284C7),
-                            letterSpacing: 0.9,
+                            fontSize: 23,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.textPrimary,
+                            letterSpacing: -0.7,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE0F2FE),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 10,
+                              color: Color(0xFF0284C7),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'FREE',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF0284C7),
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Create Account',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.textPrimary,
-                      letterSpacing: -0.7,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Text(
                     'Select your role and start booking or listing gear today.',
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
+                      fontSize: 12.5,
                       color: AppColors.textSecondary,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   AuthRoleSelector(
                     role: _role,
                     onChanged: (r) => setState(() => _role = r),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   AuthOAuthRow(
                     loading: _loading,
                     onGoogle: () => _handleOAuth(isGoogle: true),
                     onGithub: () => _handleOAuth(isGoogle: false),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 9),
                   const AuthDivider(text: 'OR REGISTER WITH EMAIL'),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 9),
                   if (_error != null) ...[
                     AuthErrorBanner(message: _error!),
                     const SizedBox(height: 10),
@@ -210,7 +217,7 @@ class _WebSignupScreenState extends State<WebSignupScreen>
                       },
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   WebFormField(
                     label: 'Password',
                     hint: 'Min. 6 characters',
@@ -243,7 +250,7 @@ class _WebSignupScreenState extends State<WebSignupScreen>
                     curve: Curves.easeOutCubic,
                     child: isVendor
                         ? Padding(
-                            padding: const EdgeInsets.only(top: 10),
+                            padding: const EdgeInsets.only(top: 8),
                             child: _PairRow(
                               sideBySide: twoCols,
                               first: WebFormField(
@@ -279,13 +286,13 @@ class _WebSignupScreenState extends State<WebSignupScreen>
                           )
                         : const SizedBox.shrink(),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   AuthPrimaryButton(
                     label: 'Create Account',
                     loading: _loading,
                     onPressed: _signup,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Center(
                     child: Wrap(
                       alignment: WrapAlignment.center,
