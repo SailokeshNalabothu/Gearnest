@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../theme/app_theme.dart';
 import '../../services/firebase_service.dart';
-import '../../models/user_model.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/auth_widgets.dart';
 import 'web_shared.dart';
 
 class WebLoginScreen extends StatefulWidget {
@@ -23,15 +23,17 @@ class _WebLoginScreenState extends State<WebLoginScreen>
   bool _rememberMe = true;
   String? _error;
 
-  late AnimationController _animCtrl;
-  late Animation<double> _fadeIn;
+  late final AnimationController _animCtrl;
+  late final Animation<double> _fadeIn;
 
   @override
   void initState() {
     super.initState();
     _animCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 600));
-    _fadeIn = CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut);
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+    _fadeIn = CurvedAnimation(parent: _animCtrl, curve: Curves.easeOutCubic);
     _animCtrl.forward();
   }
 
@@ -50,55 +52,34 @@ class _WebLoginScreenState extends State<WebLoginScreen>
       _error = null;
     });
     try {
-      await FirebaseService().signIn(_emailCtrl.text.trim(), _passCtrl.text);
+      await FirebaseService().signIn(
+        _emailCtrl.text.trim(),
+        _passCtrl.text,
+      );
       final profile = await FirebaseService().getCurrentUserProfile();
-      if (mounted) {
-        if (profile?.role == 'Vendor') {
-          context.go('/vendor-dashboard');
-        } else {
-          context.go('/home');
-        }
-      }
+      if (!mounted) return;
+      context.go(profile?.role == 'Vendor' ? '/vendor-dashboard' : '/home');
     } catch (e) {
-      setState(() => _error = 'Invalid email or password. Please try again.');
+      if (mounted) setState(() => _error = friendlyAuthError(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _handleGoogleSignIn() async {
+  Future<void> _handleOAuth({required bool isGoogle}) async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final credential = await FirebaseService().signInWithGoogle();
-      if (credential?.user != null) {
-        final service = FirebaseService();
-        var profile = await service.getCurrentUserProfile();
-        if (profile == null) {
-          final newUser = UserModel(
-            id: credential!.user!.uid,
-            name: credential.user!.displayName ?? 'Google User',
-            email: credential.user!.email ?? '',
-            phone: credential.user!.phoneNumber ?? '',
-            location: 'Bangalore',
-            role: 'Customer',
-            createdAt: DateTime.now(),
-          );
-          await service.updateUserProfile(newUser);
-          profile = newUser;
-        }
-        if (mounted) {
-          if (profile.role == 'Vendor') {
-            context.go('/vendor-dashboard');
-          } else {
-            context.go('/home');
-          }
-        }
-      }
+      final profile = await FirebaseService().signInWithOAuth(
+        isGoogle: isGoogle,
+        defaultLocation: 'Bangalore',
+      );
+      if (profile == null || !mounted) return;
+      context.go(profile.role == 'Vendor' ? '/vendor-dashboard' : '/home');
     } catch (e) {
-      setState(() => _error = 'Google Sign-In failed. Please try again.');
+      if (mounted) setState(() => _error = friendlyAuthError(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -106,579 +87,601 @@ class _WebLoginScreenState extends State<WebLoginScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A0F1D),
-      body: FadeTransition(
-        opacity: _fadeIn,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= 960;
-
-            return Row(
-              children: [
-                // ── Left Brand Showcase Panel (Visible on Desktop) ─────────────
-                if (isWide)
-                  Expanded(
-                    flex: 5,
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color(0xFF070B14),
-                            Color(0xFF0D1527),
-                            Color(0xFF111C38),
+    return FadeTransition(
+      opacity: _fadeIn,
+      child: WebAuthScaffold(
+        isLoginMode: true,
+        showcaseContent: const _LoginStudioShowcase(),
+        formContent: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0F2FE),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.key_rounded,
+                      size: 11,
+                      color: Color(0xFF0284C7),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      'WORKSPACE ACCESS',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0284C7),
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Welcome Back',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.textPrimary,
+                  letterSpacing: -0.7,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Sign in to manage bookings, deliveries, and studio gear.',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 14),
+              AuthOAuthRow(
+                loading: _loading,
+                onGoogle: () => _handleOAuth(isGoogle: true),
+                onGithub: () => _handleOAuth(isGoogle: false),
+              ),
+              const SizedBox(height: 12),
+              const AuthDivider(text: 'OR CONTINUE WITH EMAIL'),
+              const SizedBox(height: 12),
+              if (_error != null) ...[
+                AuthErrorBanner(message: _error!),
+                const SizedBox(height: 10),
+              ],
+              WebFormField(
+                label: 'Email Address',
+                hint: 'you@example.com',
+                controller: _emailCtrl,
+                icon: Icons.mail_outline_rounded,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                validator: (v) {
+                  final text = v?.trim() ?? '';
+                  if (text.isEmpty) return 'Email is required';
+                  if (!text.contains('@')) return 'Enter a valid email address';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 10),
+              WebFormField(
+                label: 'Password',
+                hint: '••••••••',
+                controller: _passCtrl,
+                icon: Icons.lock_outline_rounded,
+                obscure: _obscure,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _login(),
+                suffix: IconButton(
+                  icon: Icon(
+                    _obscure
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    color: const Color(0xFF94A3B8),
+                    size: 18,
+                  ),
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                ),
+                validator: (v) =>
+                    (v?.isEmpty ?? true) ? 'Password is required' : null,
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: () => setState(() => _rememberMe = !_rememberMe),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: Checkbox(
+                                value: _rememberMe,
+                                activeColor: AppColors.primary,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                onChanged: (v) =>
+                                    setState(() => _rememberMe = v ?? true),
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            Text(
+                              'Remember me',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12.5,
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ],
                         ),
                       ),
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: CustomPaint(painter: WebMeshPainter()),
-                          ),
-                          // Subtle ambient glow
-                          Positioned(
-                            left: -60,
-                            top: -60,
-                            child: Container(
-                              width: 450,
-                              height: 450,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: RadialGradient(
-                                  colors: [
-                                    const Color(0xFF06B6D4).withValues(alpha: 0.18),
-                                    Colors.transparent,
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            right: -60,
-                            bottom: -60,
-                            child: Container(
-                              width: 400,
-                              height: 400,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: RadialGradient(
-                                  colors: [
-                                    const Color(0xFF6366F1).withValues(alpha: 0.16),
-                                    Colors.transparent,
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 56, vertical: 48),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Logo
-                                GestureDetector(
-                                  onTap: () => context.go('/home'),
-                                  child: MouseRegion(
-                                    cursor: SystemMouseCursors.click,
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 42,
-                                          height: 42,
-                                          decoration: BoxDecoration(
-                                            gradient: AppColors.accentGradient,
-                                            borderRadius: BorderRadius.circular(12),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: const Color(0xFF06B6D4).withValues(alpha: 0.35),
-                                                blurRadius: 14,
-                                                offset: const Offset(0, 4),
-                                              ),
-                                            ],
-                                          ),
-                                          child: const Icon(Icons.hub_rounded, color: Colors.white, size: 22),
-                                        ),
-                                        const SizedBox(width: 14),
-                                        Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              'GearNest',
-                                              style: GoogleFonts.plusJakartaSans(
-                                                fontSize: 22,
-                                                fontWeight: FontWeight.w900,
-                                                color: Colors.white,
-                                                letterSpacing: -0.5,
-                                              ),
-                                            ),
-                                            Text(
-                                              'EVENT RENTALS & LOGISTICS',
-                                              style: GoogleFonts.plusJakartaSans(
-                                                fontSize: 9,
-                                                fontWeight: FontWeight.w800,
-                                                color: const Color(0xFF38BDF8),
-                                                letterSpacing: 1.2,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const Spacer(),
-
-                                // Hero Heading
-                                Text(
-                                  'Powering Every Event,\nFrom Gear to Grand Stage.',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 42,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                    height: 1.15,
-                                    letterSpacing: -1.5,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  'Connect directly with top event vendors, rent sound, lighting, tents & staging with real-time tracking.',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 15,
-                                    color: const Color(0xFF94A3B8),
-                                    height: 1.6,
-                                  ),
-                                ),
-                                const SizedBox(height: 32),
-
-                                // Feature Badges
-                                _buildFeatureRow(
-                                  icon: Icons.flash_on_rounded,
-                                  title: '1-Click Vendor Order Acceptance',
-                                  subtitle: 'Live real-time dispatch and delivery pipeline',
-                                ),
-                                const SizedBox(height: 14),
-                                _buildFeatureRow(
-                                  icon: Icons.timer_outlined,
-                                  title: 'Hourly & 24-Hour Day Pass Rates',
-                                  subtitle: 'Accurate rates with flexible booking durations',
-                                ),
-                                const SizedBox(height: 14),
-                                _buildFeatureRow(
-                                  icon: Icons.verified_user_outlined,
-                                  title: 'Escrow-Backed Buyer & Seller Protection',
-                                  subtitle: 'Verified vendor directory & transparent bookings',
-                                ),
-                                const Spacer(),
-
-                                // Social Proof
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.05),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(Icons.star_rounded, color: Color(0xFFFBBF24), size: 18),
-                                      const Icon(Icons.star_rounded, color: Color(0xFFFBBF24), size: 18),
-                                      const Icon(Icons.star_rounded, color: Color(0xFFFBBF24), size: 18),
-                                      const Icon(Icons.star_rounded, color: Color(0xFFFBBF24), size: 18),
-                                      const Icon(Icons.star_rounded, color: Color(0xFFFBBF24), size: 18),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          'Rated 4.9/5 by 12,000+ event organizers & vendors',
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: const Color(0xFFCBD5E1),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
-                  ),
-
-                // ── Right Form Panel (Scrollable & Responsive) ──────────────────
-                Expanded(
-                  flex: isWide ? 4 : 1,
-                  child: Container(
-                    color: const Color(0xFFF8FAFC),
-                    height: double.infinity,
-                    child: Center(
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isWide ? 48 : 24,
-                          vertical: 36,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
-                          child: Form(
-                            key: _formKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // Header Badge
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFE0F2FE),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.lock_rounded, size: 12, color: Color(0xFF0284C7)),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        'SECURE PORTAL',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          color: const Color(0xFF0284C7),
-                                          letterSpacing: 0.8,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-
-                                // Title
-                                Text(
-                                  'Sign In to GearNest',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w900,
-                                    color: const Color(0xFF0F172A),
-                                    letterSpacing: -0.8,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Welcome back! Enter your details to continue',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 14,
-                                    color: const Color(0xFF64748B),
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                const SizedBox(height: 24),
-
-                                // Google Sign In Button (Top Priority)
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 48,
-                                  child: OutlinedButton(
-                                    style: OutlinedButton.styleFrom(
-                                      side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                      backgroundColor: Colors.white,
-                                      elevation: 0,
-                                    ),
-                                    onPressed: _loading ? null : _handleGoogleSignIn,
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Image.network(
-                                          'https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg',
-                                          width: 20,
-                                          height: 20,
-                                          errorBuilder: (_, __, ___) => const Icon(
-                                            Icons.g_mobiledata_rounded,
-                                            color: Color(0xFF4285F4),
-                                            size: 26,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Text(
-                                          'Continue with Google',
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w700,
-                                            color: const Color(0xFF1E293B),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 20),
-
-                                // Divider
-                                Row(
-                                  children: [
-                                    const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                                      child: Text(
-                                        'OR WITH EMAIL',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                          color: const Color(0xFF94A3B8),
-                                          letterSpacing: 0.6,
-                                        ),
-                                      ),
-                                    ),
-                                    const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-                                  ],
-                                ),
-                                const SizedBox(height: 18),
-
-                                // Error Banner
-                                if (_error != null) ...[
-                                  Container(
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFEF2F2),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: const Color(0xFFFCA5A5)),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const Icon(Icons.error_outline_rounded, color: AppColors.danger, size: 18),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            _error!,
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: AppColors.danger,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                ],
-
-                                // Email Input
-                                WebFormField(
-                                  label: 'Email Address',
-                                  hint: 'you@example.com',
-                                  controller: _emailCtrl,
-                                  icon: Icons.mail_outline_rounded,
-                                  keyboardType: TextInputType.emailAddress,
-                                  validator: (v) => (v?.isEmpty ?? true) ? 'Email is required' : null,
-                                ),
-                                const SizedBox(height: 14),
-
-                                // Password Input
-                                WebFormField(
-                                  label: 'Password',
-                                  hint: '••••••••',
-                                  controller: _passCtrl,
-                                  icon: Icons.lock_outline_rounded,
-                                  obscure: _obscure,
-                                  suffix: IconButton(
-                                    icon: Icon(
-                                      _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                                      color: const Color(0xFF94A3B8),
-                                      size: 18,
-                                    ),
-                                    onPressed: () => setState(() => _obscure = !_obscure),
-                                  ),
-                                  validator: (v) => (v?.isEmpty ?? true) ? 'Password is required' : null,
-                                ),
-                                const SizedBox(height: 12),
-
-                                // Options Row: Remember Me + Forgot Password
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    GestureDetector(
-                                      onTap: () => setState(() => _rememberMe = !_rememberMe),
-                                      child: Row(
-                                        children: [
-                                          SizedBox(
-                                            height: 20,
-                                            width: 20,
-                                            child: Checkbox(
-                                              value: _rememberMe,
-                                              activeColor: AppColors.primary,
-                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                                              onChanged: (v) => setState(() => _rememberMe = v ?? true),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            'Remember me',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 13,
-                                              color: const Color(0xFF64748B),
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    GestureDetector(
-                                      onTap: () => context.go('/forgot-password'),
-                                      child: Text(
-                                        'Forgot password?',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 13,
-                                          color: AppColors.primary,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 20),
-
-                                // Submit Button
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 48,
-                                  child: ElevatedButton(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF0284C7),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                      elevation: 2,
-                                      shadowColor: const Color(0xFF0284C7).withValues(alpha: 0.35),
-                                    ),
-                                    onPressed: _loading ? null : _login,
-                                    child: _loading
-                                        ? const SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                                          )
-                                        : Text(
-                                            'Sign In',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w700,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                  ),
-                                ),
-                                const SizedBox(height: 20),
-
-                                // Sign Up Link
-                                Center(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        "Don't have an account? ",
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 13,
-                                          color: const Color(0xFF64748B),
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                      GestureDetector(
-                                        onTap: () => context.go('/signup'),
-                                        child: Text(
-                                          'Sign up free',
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w800,
-                                            color: AppColors.primary,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 24),
-
-                                // Security Footer
-                                Center(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.shield_outlined, size: 14, color: Color(0xFF94A3B8)),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        '256-bit SSL Encrypted & Protected',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF94A3B8),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: () => context.go('/forgot-password'),
+                        child: Text(
+                          'Forgot Password?',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12.5,
+                            color: const Color(0xFF0284C7),
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFeatureRow({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: const Color(0xFF06B6D4).withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF06B6D4).withValues(alpha: 0.3)),
-          ),
-          child: Icon(icon, color: const Color(0xFF38BDF8), size: 18),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  ],
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  color: const Color(0xFF94A3B8),
-                  height: 1.4,
+              const SizedBox(height: 14),
+              AuthPrimaryButton(
+                label: 'Sign In',
+                loading: _loading,
+                onPressed: _login,
+              ),
+              const SizedBox(height: 14),
+              Center(
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    Text(
+                      'New to GearNest? ',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: () => context.go('/signup'),
+                        child: Text(
+                          'Create an account',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _LoginStudioShowcase extends StatelessWidget {
+  const _LoginStudioShowcase();
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Cinema, Sound & Stage\nDelivered on Cue.',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 33,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        height: 1.12,
+                        letterSpacing: -1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Book vetted production gear by the hour or 24-hour pass, verify availability instantly, and track every dispatch live.',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13.5,
+                        color: const Color(0xFF94A3B8),
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const _DispatchPreviewCard(),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _TelemetryStrip(),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DispatchPreviewCard extends StatelessWidget {
+  const _DispatchPreviewCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.11)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.28),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF06B6D4).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                    color: const Color(0xFF06B6D4).withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Text(
+                  'LIVE DISPATCH TELEMETRY',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF67E8F9),
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'ORDER #GN-4821',
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF94A3B8),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const _ManifestRow(
+            icon: Icons.videocam_outlined,
+            title: 'Sony FX6 Cinema Line Kit',
+            meta: '24h Pass · Verified Hub',
+            price: '₹4,200',
+          ),
+          const SizedBox(height: 8),
+          const _ManifestRow(
+            icon: Icons.graphic_eq_rounded,
+            title: 'Shure Axient Wireless Rack',
+            meta: '8h Micro-Rental · Insured',
+            price: '₹1,850',
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF070D19),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.local_shipping_outlined,
+                      size: 14,
+                      color: Color(0xFF38BDF8),
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      'Out for Delivery — ETA 18 mins',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      'PIN Verified',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF34D399),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Row(
+                  children: [
+                    _StageDot(label: 'Booked', done: true),
+                    _StageLine(active: true),
+                    _StageDot(label: 'Confirmed', done: true),
+                    _StageLine(active: true),
+                    _StageDot(label: 'In Transit', current: true),
+                    _StageLine(active: false),
+                    _StageDot(label: 'On Set'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ManifestRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String meta;
+  final String price;
+
+  const _ManifestRow({
+    required this.icon,
+    required this.title,
+    required this.meta,
+    required this.price,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: const Color(0xFF06B6D4).withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 16, color: const Color(0xFF38BDF8)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                Text(
+                  meta,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10.5,
+                    color: const Color(0xFF94A3B8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            price,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF67E8F9),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StageDot extends StatelessWidget {
+  final String label;
+  final bool done;
+  final bool current;
+
+  const _StageDot({
+    required this.label,
+    this.done = false,
+    this.current = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final active = done || current;
+    return Column(
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: current
+                ? const Color(0xFF06B6D4)
+                : (done ? const Color(0xFF10B981) : const Color(0xFF334155)),
+            boxShadow: current
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF06B6D4).withValues(alpha: 0.55),
+                      blurRadius: 8,
+                    ),
+                  ]
+                : const [],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 9.5,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            color: active ? const Color(0xFFE2E8F0) : const Color(0xFF64748B),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _StageLine extends StatelessWidget {
+  final bool active;
+  const _StageLine({required this.active});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        height: 2,
+        margin: const EdgeInsets.only(bottom: 14, left: 4, right: 4),
+        color: active ? const Color(0xFF0EA5E9) : const Color(0xFF1E293B),
+      ),
+    );
+  }
+}
+
+class _TelemetryStrip extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
+      ),
+      child: const Row(
+        children: [
+          Expanded(
+            child: _MetricCell(value: '< 12 min', label: 'Avg Dispatch'),
+          ),
+          _MetricDivider(),
+          Expanded(
+            child: _MetricCell(value: '4.9 / 5', label: '12k+ Bookings'),
+          ),
+          _MetricDivider(),
+          Expanded(
+            child: _MetricCell(value: '100%', label: 'Escrow Safe'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetricCell extends StatelessWidget {
+  final String value;
+  final String label;
+
+  const _MetricCell({required this.value, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(height: 1),
+        Text(
+          label,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 10.5,
+            color: const Color(0xFF94A3B8),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MetricDivider extends StatelessWidget {
+  const _MetricDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 26,
+      margin: const EdgeInsets.symmetric(horizontal: 10),
+      color: Colors.white.withValues(alpha: 0.1),
     );
   }
 }

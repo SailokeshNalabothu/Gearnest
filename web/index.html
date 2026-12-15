@@ -37,9 +37,11 @@
       margin: 0;
       padding: 0;
       height: 100%;
-      background-color: #0F172A;
+      background-color: #060A14;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
     }
+
     #gearnest-loader {
       position: fixed;
       inset: 0;
@@ -47,44 +49,218 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: linear-gradient(135deg, #070B14 0%, #0F172A 50%, #111C38 100%);
+      background:
+        radial-gradient(circle at 24% 22%, rgba(6, 182, 212, 0.16), transparent 42%),
+        radial-gradient(circle at 78% 78%, rgba(99, 102, 241, 0.15), transparent 44%),
+        linear-gradient(135deg, #050914 0%, #0B1325 52%, #0F1E38 100%);
       color: #F8FAFC;
       z-index: 9999;
       padding: 24px;
       text-align: center;
+      transition: opacity 0.28s ease, transform 0.28s ease;
     }
-    .gn-spinner {
-      width: 44px;
-      height: 44px;
-      border: 3px solid rgba(6, 182, 212, 0.2);
-      border-top-color: #06B6D4;
+
+    #gearnest-loader::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 52px 52px;
+      mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.85), transparent 78%);
+      -webkit-mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.85), transparent 78%);
+      pointer-events: none;
+    }
+
+    #gearnest-loader.gn-hide {
+      opacity: 0;
+      transform: scale(1.02);
+      pointer-events: none;
+    }
+
+    .gn-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 1;
+    }
+
+    .gn-rig {
+      position: relative;
+      width: 108px;
+      height: 108px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 22px;
+    }
+
+    .gn-halo {
+      position: absolute;
+      inset: 6px;
       border-radius: 50%;
-      animation: gn-spin 0.85s linear infinite;
-      margin-bottom: 18px;
+      background: radial-gradient(circle, rgba(6, 182, 212, 0.28) 0%, transparent 70%);
+      animation: gn-breathe 2.4s ease-in-out infinite;
     }
-    .gn-title {
-      font-size: 20px;
+
+    .gn-orbit-svg {
+      position: absolute;
+      inset: 0;
+      width: 108px;
+      height: 108px;
+    }
+
+    .gn-ring-outer {
+      transform-origin: 54px 54px;
+      animation: gn-rotate-cw 14s linear infinite;
+    }
+
+    .gn-ring-arc {
+      transform-origin: 54px 54px;
+      animation: gn-rotate-ccw 1.7s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+    }
+
+    .gn-core {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      border-radius: 17px;
+      background: linear-gradient(135deg, #06B6D4 0%, #2563EB 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        0 10px 28px rgba(6, 182, 212, 0.35),
+        inset 0 1px 1px rgba(255, 255, 255, 0.35);
+      animation: gn-float 2.6s ease-in-out infinite;
+    }
+
+    .gn-tally {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #67E8F9;
+      box-shadow: 0 0 8px #67E8F9;
+      animation: gn-pulse-dot 1.4s ease-in-out infinite;
+    }
+
+    .gn-brand {
+      font-size: 26px;
       font-weight: 800;
-      letter-spacing: -0.4px;
-      margin: 0 0 6px;
+      letter-spacing: -0.6px;
+      margin: 0;
+      background: linear-gradient(180deg, #FFFFFF 0%, #CBD5E1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
+
+    .gn-tag {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 2.2px;
+      color: #38BDF8;
+      margin: 5px 0 18px;
+      text-transform: uppercase;
+    }
+
+    .gn-track {
+      width: 168px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .gn-beam {
+      width: 64px;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #06B6D4, #67E8F9, #6366F1, transparent);
+      animation: gn-scan 1.45s ease-in-out infinite;
+    }
+
     .gn-status {
-      font-size: 13px;
+      font-size: 12px;
+      font-weight: 500;
       color: #94A3B8;
-      max-width: 420px;
+      max-width: 380px;
       line-height: 1.5;
       margin: 0;
     }
-    @keyframes gn-spin {
+
+    @keyframes gn-rotate-cw {
       to { transform: rotate(360deg); }
+    }
+
+    @keyframes gn-rotate-ccw {
+      to { transform: rotate(-360deg); }
+    }
+
+    @keyframes gn-breathe {
+      0%, 100% { transform: scale(0.92); opacity: 0.55; }
+      50% { transform: scale(1.08); opacity: 0.95; }
+    }
+
+    @keyframes gn-float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+
+    @keyframes gn-pulse-dot {
+      0%, 100% { opacity: 0.45; transform: scale(0.85); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+
+    @keyframes gn-scan {
+      0% { transform: translateX(-70px); }
+      100% { transform: translateX(174px); }
     }
   </style>
 </head>
 <body>
   <div id="gearnest-loader">
-    <div class="gn-spinner" id="gn-spinner"></div>
-    <p class="gn-title">GearNest</p>
-    <p class="gn-status" id="gn-status">Loading marketplace...</p>
+    <div class="gn-stage">
+      <div class="gn-rig" id="gn-spinner">
+        <div class="gn-halo"></div>
+        <svg class="gn-orbit-svg" viewBox="0 0 108 108" fill="none" aria-hidden="true">
+          <g class="gn-ring-outer">
+            <circle cx="54" cy="54" r="49" stroke="rgba(148,163,184,0.22)" stroke-width="1.2" stroke-dasharray="4 6"/>
+          </g>
+          <g class="gn-ring-arc">
+            <circle cx="54" cy="54" r="41" stroke="url(#gnGrad)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="78 180"/>
+          </g>
+          <defs>
+            <linearGradient id="gnGrad" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#67E8F9"/>
+              <stop offset="0.6" stop-color="#06B6D4"/>
+              <stop offset="1" stop-color="#6366F1"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="gn-core">
+          <span class="gn-tally"></span>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="3.2"/>
+            <line x1="12" y1="3" x2="15.2" y2="9.2"/>
+            <line x1="20.2" y1="8" x2="14.5" y2="10.8"/>
+            <line x1="17.8" y1="19" x2="13.5" y2="14.2"/>
+            <line x1="6.2" y1="19" x2="10.5" y2="14.2"/>
+            <line x1="3.8" y1="8" x2="9.5" y2="10.8"/>
+          </svg>
+        </div>
+      </div>
+      <p class="gn-brand">GearNest</p>
+      <p class="gn-tag">Production Rentals</p>
+      <div class="gn-track" id="gn-track"><div class="gn-beam"></div></div>
+      <p class="gn-status" id="gn-status">Syncing studio catalog...</p>
+    </div>
   </div>
   <noscript>
     <div style="color:#F8FAFC;padding:24px;text-align:center;">
@@ -95,8 +271,10 @@
     (function () {
       var statusEl = document.getElementById('gn-status');
       var spinnerEl = document.getElementById('gn-spinner');
+      var trackEl = document.getElementById('gn-track');
       if (window.location.protocol === 'file:') {
         if (spinnerEl) spinnerEl.style.display = 'none';
+        if (trackEl) trackEl.style.display = 'none';
         if (statusEl) {
           statusEl.textContent = 'Cannot launch directly from file://. Serve with "flutter run -d chrome" or an HTTP server after "flutter build web".';
         }
@@ -104,12 +282,16 @@
       }
       window.addEventListener('flutter-first-frame', function () {
         var loader = document.getElementById('gearnest-loader');
-        if (loader) loader.remove();
+        if (!loader) return;
+        loader.classList.add('gn-hide');
+        setTimeout(function () {
+          if (loader.parentNode) loader.remove();
+        }, 300);
       });
       setTimeout(function () {
         var loader = document.getElementById('gearnest-loader');
         if (loader && statusEl) {
-          statusEl.textContent = 'Still loading... Check browser DevTools console (F12) if this takes too long.';
+          statusEl.textContent = 'Still initializing... Check browser DevTools console (F12) if this takes too long.';
         }
       }, 15000);
     })();

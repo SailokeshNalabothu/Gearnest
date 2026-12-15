@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '../../theme/app_theme.dart';
-import '../../widgets/widgets.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../services/firebase_service.dart';
-import '../../models/user_model.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/auth_widgets.dart';
+import '../../widgets/widgets.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -18,30 +18,38 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   bool _obscure = true;
-  bool _remember = false;
+  bool _remember = true;
   bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _handleSignIn() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: _emailCtrl.text.trim(),
-        password: _passCtrl.text.trim(),
+      await FirebaseService().signIn(
+        _emailCtrl.text.trim(),
+        _passCtrl.text.trim(),
       );
       final profile = await FirebaseService().getCurrentUserProfile();
+      if (!mounted) return;
+      context.go(profile?.role == 'Vendor' ? '/vendor-dashboard' : '/home');
+    } catch (e) {
+      final msg = friendlyAuthError(e);
       if (mounted) {
-        if (profile?.role == 'Vendor') {
-          context.go('/vendor-dashboard');
-        } else {
-          context.go('/home');
-        }
-      }
-    } on FirebaseAuthException catch (e) {
-      if (mounted) {
+        setState(() => _error = msg);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message ?? 'An error occurred'), backgroundColor: AppColors.danger),
+          SnackBar(content: Text(msg), backgroundColor: AppColors.danger),
         );
       }
     } finally {
@@ -49,69 +57,23 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _handleGithubSignIn() async {
-    setState(() => _loading = true);
+  Future<void> _handleOAuth({required bool isGoogle}) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final credential = await FirebaseService().signInWithGithub();
-      if (credential?.user != null) {
-        final userProfile = await FirebaseService().getCurrentUserProfile();
-        if (userProfile == null) {
-          final newUser = UserModel(
-            id: credential!.user!.uid,
-            name: credential.user!.displayName ?? 'GitHub User',
-            email: credential.user!.email ?? '',
-            phone: credential.user!.phoneNumber ?? '',
-            location: 'Not set',
-            role: 'Customer',
-            createdAt: DateTime.now(),
-          );
-          await FirebaseService().updateUserProfile(newUser);
-        }
-        if (mounted) context.go('/home');
-      }
+      final profile = await FirebaseService().signInWithOAuth(
+        isGoogle: isGoogle,
+      );
+      if (profile == null || !mounted) return;
+      context.go(profile.role == 'Vendor' ? '/vendor-dashboard' : '/home');
     } catch (e) {
+      final msg = friendlyAuthError(e);
       if (mounted) {
+        setState(() => _error = msg);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('GitHub Auth Error: ${e.toString()}'), backgroundColor: AppColors.danger),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _handleGoogleSignIn() async {
-    setState(() => _loading = true);
-    try {
-      final credential = await FirebaseService().signInWithGoogle();
-      if (credential?.user != null) {
-        final userProfile = await FirebaseService().getCurrentUserProfile();
-        var profile = userProfile;
-        if (profile == null) {
-          final newUser = UserModel(
-            id: credential!.user!.uid,
-            name: credential.user!.displayName ?? 'Google User',
-            email: credential.user!.email ?? '',
-            phone: credential.user!.phoneNumber ?? '',
-            location: 'Not set',
-            role: 'Customer',
-            createdAt: DateTime.now(),
-          );
-          await FirebaseService().updateUserProfile(newUser);
-          profile = newUser;
-        }
-        if (mounted) {
-          if (profile.role == 'Vendor') {
-            context.go('/vendor-dashboard');
-          } else {
-            context.go('/home');
-          }
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Google Auth Error: ${e.toString()}'), backgroundColor: AppColors.danger),
+          SnackBar(content: Text(msg), backgroundColor: AppColors.danger),
         );
       }
     } finally {
@@ -121,226 +83,171 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(gradient: AppColors.backgroundGradient),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 32),
-                Center(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x1F0F172A),
-                          blurRadius: 20,
-                          offset: Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: Image.asset(
-                        'assets/images/logo.png',
-                        width: 84,
-                        height: 84,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Text('Welcome Back',
-                    style: TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary)),
-                const SizedBox(height: 8),
-                const Text('Sign in to continue to GearNest',
-                    style: TextStyle(
-                        fontSize: 15, color: AppColors.textSecondary, fontWeight: FontWeight.w500)),
-                const SizedBox(height: 36),
-                GlassCard(
-                  padding: const EdgeInsets.all(24),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        AppInput(
-                          label: 'Email Address',
-                          hint: 'you@example.com',
-                          controller: _emailCtrl,
-                          keyboardType: TextInputType.emailAddress,
-                          prefix: const Icon(Icons.mail_outline,
-                              color: AppColors.primary),
-                          validator: (v) =>
-                              v!.isEmpty ? 'Enter your email' : null,
-                        ),
-                        const SizedBox(height: 16),
-                        AppInput(
-                          label: 'Password',
-                          hint: '••••••••',
-                          controller: _passCtrl,
-                          obscureText: _obscure,
-                          prefix: const Icon(Icons.lock_outline,
-                              color: AppColors.primary),
-                          suffix: IconButton(
-                            icon: Icon(
-                                _obscure
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                                color: AppColors.textSecondary),
-                            onPressed: () =>
-                                setState(() => _obscure = !_obscure),
-                          ),
-                          validator: (v) =>
-                              v!.isEmpty ? 'Enter your password' : null,
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Checkbox(
-                                  value: _remember,
-                                  onChanged: (v) =>
-                                      setState(() => _remember = v!),
-                                  activeColor: AppColors.primary,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                                ),
-                                const Text('Remember me',
-                                    style: TextStyle(
-                                        color: AppColors.textSecondary,
-                                        fontWeight: FontWeight.w600)),
-                              ],
-                            ),
-                            GestureDetector(
-                              onTap: () => context.go('/forgot-password'),
-                              child: const Text('Forgot Password?',
-                                  style: TextStyle(
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.w700)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                        AppButton(
-                          text: 'Sign In',
-                          onPressed: _loading ? null : _handleSignIn,
-                          loading: _loading,
-                          fullWidth: true,
-                          size: ButtonSize.lg,
-                        ),
-                        const SizedBox(height: 24),
-                        Row(children: [
-                          const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-                          Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text('Or continue with',
-                                style: TextStyle(
-                                    color: Colors.grey.shade500,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600)),
-                          ),
-                          const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-                        ]),
-                        const SizedBox(height: 20),
-                        Row(children: [
-                          Expanded(
-                            child: _SocialButton(
-                              icon: Icons.g_mobiledata_rounded,
-                              label: 'Google',
-                              onTap: _loading ? () {} : _handleGoogleSignIn,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _SocialButton(
-                              icon: Icons.code,
-                              label: 'GitHub',
-                              onTap: _loading ? () {} : _handleGithubSignIn,
-                            ),
-                          ),
-                        ]),
-                        const SizedBox(height: 24),
-                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          const Text("Don't have an account? ",
-                              style:
-                                  TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w500)),
-                          GestureDetector(
-                            onTap: () => context.go('/signup'),
-                            child: const Text('Sign Up',
-                                style: TextStyle(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w800)),
-                          ),
-                        ]),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+    return MobileAuthScaffold(
+      badgeLabel: 'STUDIO RENTALS',
+      title: 'Welcome Back',
+      subtitle: 'Sign in to continue to GearNest',
+      topTrailing: GestureDetector(
+        onTap: () => context.go('/signup'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          ),
+          child: Text(
+            'Sign Up',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _SocialButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _SocialButton(
-      {required this.icon, required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0F0F172A),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, color: AppColors.textPrimary, size: 22),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-              ],
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AuthOAuthRow(
+              loading: _loading,
+              onGoogle: () => _handleOAuth(isGoogle: true),
+              onGithub: () => _handleOAuth(isGoogle: false),
             ),
-          ),
+            const SizedBox(height: 18),
+            const AuthDivider(text: 'OR SIGN IN WITH EMAIL'),
+            const SizedBox(height: 18),
+            if (_error != null) ...[
+              AuthErrorBanner(message: _error!),
+              const SizedBox(height: 14),
+            ],
+            AppInput(
+              label: 'Email Address',
+              hint: 'you@example.com',
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              prefix: const Icon(
+                Icons.mail_outline_rounded,
+                color: AppColors.primary,
+                size: 20,
+              ),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Enter your email' : null,
+            ),
+            const SizedBox(height: 16),
+            AppInput(
+              label: 'Password',
+              hint: '••••••••',
+              controller: _passCtrl,
+              obscureText: _obscure,
+              prefix: const Icon(
+                Icons.lock_outline_rounded,
+                color: AppColors.primary,
+                size: 20,
+              ),
+              suffix: IconButton(
+                icon: Icon(
+                  _obscure
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: AppColors.textSecondary,
+                  size: 20,
+                ),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              ),
+              validator: (v) =>
+                  (v == null || v.isEmpty) ? 'Enter your password' : null,
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  GestureDetector(
+                    onTap: () => setState(() => _remember = !_remember),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: Checkbox(
+                            value: _remember,
+                            onChanged: (v) =>
+                                setState(() => _remember = v ?? true),
+                            activeColor: AppColors.primary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Remember me',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => context.go('/forgot-password'),
+                    child: Text(
+                      'Forgot Password?',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        color: AppColors.accentDark,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            AuthPrimaryButton(
+              label: 'Sign In',
+              loading: _loading,
+              onPressed: _handleSignIn,
+            ),
+            const SizedBox(height: 20),
+            Center(
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    "Don't have an account? ",
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => context.go('/signup'),
+                    child: Text(
+                      'Sign Up',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

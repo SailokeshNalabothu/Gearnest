@@ -538,8 +538,12 @@ class FirebaseService {
     String email,
     String password,
     String name,
-    String role,
-  ) async {
+    String role, {
+    String phone = '',
+    String location = 'Not set',
+    String? shopName,
+    String? pincode,
+  }) async {
     final credential = await _auth.createUserWithEmailAndPassword(
       email: email,
       password: password,
@@ -553,10 +557,12 @@ class FirebaseService {
       id: uid,
       name: name,
       email: email,
-      phone: '',
-      location: 'Not set',
+      phone: phone,
+      location: location.isEmpty ? 'Not set' : location,
       createdAt: DateTime.now(),
       role: role,
+      shopName: shopName,
+      pincode: pincode,
     );
     await _db
         .collection('users')
@@ -582,6 +588,40 @@ class FirebaseService {
       return await _auth.signInWithPopup(provider);
     }
     return await _auth.signInWithProvider(provider);
+  }
+
+  /// Signs in via Google or GitHub and ensures a Firestore user profile exists.
+  Future<UserModel?> signInWithOAuth({
+    required bool isGoogle,
+    String defaultRole = 'Customer',
+    String fallbackName = '',
+    String defaultLocation = 'Not set',
+  }) async {
+    final credential =
+        isGoogle ? await signInWithGoogle() : await signInWithGithub();
+    final user = credential?.user;
+    if (user == null) return null;
+
+    final existing = await getUserById(user.uid);
+    if (existing != null) return existing;
+
+    final resolvedName = (user.displayName?.trim().isNotEmpty ?? false)
+        ? user.displayName!.trim()
+        : (fallbackName.trim().isNotEmpty
+            ? fallbackName.trim()
+            : (isGoogle ? 'Google User' : 'GitHub User'));
+
+    final newUser = UserModel(
+      id: user.uid,
+      name: resolvedName,
+      email: user.email ?? '',
+      phone: user.phoneNumber ?? '',
+      location: defaultLocation,
+      role: defaultRole,
+      createdAt: DateTime.now(),
+    );
+    await updateUserProfile(newUser);
+    return newUser;
   }
 }
 
