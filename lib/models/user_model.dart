@@ -1,3 +1,13 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+DateTime _parseUserDateTime(dynamic value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value) ?? DateTime.now();
+  if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+  return DateTime.now();
+}
+
 class UserModel {
   final String id;
   final String name;
@@ -42,7 +52,7 @@ class UserModel {
       phone: map['phone'] ?? '',
       location: map['location'] ?? '',
       role: map['role'] ?? 'Customer',
-      createdAt: DateTime.parse(map['createdAt'] ?? DateTime.now().toIso8601String()),
+      createdAt: _parseUserDateTime(map['createdAt']),
       shopName: map['shopName'],
       pincode: map['pincode'],
     );

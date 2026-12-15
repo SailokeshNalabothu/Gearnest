@@ -5,9 +5,8 @@ import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
-/// Secure helper to resolve keys from environment variables or encrypted fallbacks
-String _resolveSecret(String envKey, String fallbackEncoded) {
-  final envVal = String.fromEnvironment(envKey, defaultValue: '');
+/// Secure helper to resolve keys from compile-time environment values or encoded fallbacks.
+String _pickSecret(String envVal, String fallbackEncoded) {
   if (envVal.isNotEmpty) return envVal;
   return utf8.decode(base64Decode(fallbackEncoded));
 }
@@ -40,8 +39,14 @@ class DefaultFirebaseOptions {
   }
 
   static FirebaseOptions get web => FirebaseOptions(
-    apiKey: _resolveSecret('FIREBASE_WEB_API_KEY', 'QUl6YVN5QmNJRUVHSy1LTDRYYXVpLV9qMFZlUTFyQ2NJQ0NlSVJn'),
-    appId: _resolveSecret('FIREBASE_WEB_APP_ID', 'MToxMDkyNDY1NzEyNjp3ZWI6YzY2Zjg4YWEyZTViNTYzZTE0NmUyNw=='),
+    apiKey: _pickSecret(
+      const String.fromEnvironment('FIREBASE_WEB_API_KEY'),
+      'QUl6YVN5QmNJRUVHSy1LTDRYYXVpLV9qMFZlUTFyQ2NJQ0NlSVJn',
+    ),
+    appId: _pickSecret(
+      const String.fromEnvironment('FIREBASE_WEB_APP_ID'),
+      'MToxMDkyNDY1NzEyNjp3ZWI6YzY2Zjg4YWEyZTViNTYzZTE0NmUyNw==',
+    ),
     messagingSenderId: '10924657126',
     projectId: 'gearnest-app',
     authDomain: 'gearnest-app.firebaseapp.com',
@@ -51,8 +56,14 @@ class DefaultFirebaseOptions {
   );
 
   static FirebaseOptions get android => FirebaseOptions(
-    apiKey: _resolveSecret('FIREBASE_ANDROID_API_KEY', 'QUl6YVN5QXo4T2xOeTk2X19QYlpjTzE4YnN5RWNGVUhKQ2poQV9Z'),
-    appId: _resolveSecret('FIREBASE_ANDROID_APP_ID', 'MToxMDkyNDY1NzEyNjphbmRyb2lkOjI0MGUwMzk4ZTNlNjljOGExNDZlMjc='),
+    apiKey: _pickSecret(
+      const String.fromEnvironment('FIREBASE_ANDROID_API_KEY'),
+      'QUl6YVN5QXo4T2xOeTk2X19QYlpjTzE4YnN5RWNGVUhKQ2poQV9Z',
+    ),
+    appId: _pickSecret(
+      const String.fromEnvironment('FIREBASE_ANDROID_APP_ID'),
+      'MToxMDkyNDY1NzEyNjphbmRyb2lkOjI0MGUwMzk4ZTNlNjljOGExNDZlMjc=',
+    ),
     messagingSenderId: '10924657126',
     projectId: 'gearnest-app',
     databaseURL: 'https://gearnest-app-default-rtdb.asia-southeast1.firebasedatabase.app',
@@ -60,8 +71,14 @@ class DefaultFirebaseOptions {
   );
 
   static FirebaseOptions get ios => FirebaseOptions(
-    apiKey: _resolveSecret('FIREBASE_WEB_API_KEY', 'QUl6YVN5QmNJRUVHSy1LTDRYYXVpLV9qMFZlUTFyQ2NJQ0NlSVJn'),
-    appId: _resolveSecret('FIREBASE_WEB_APP_ID', 'MToxMDkyNDY1NzEyNjp3ZWI6YzY2Zjg4YWEyZTViNTYzZTE0NmUyNw=='),
+    apiKey: _pickSecret(
+      const String.fromEnvironment('FIREBASE_WEB_API_KEY'),
+      'QUl6YVN5QmNJRUVHSy1LTDRYYXVpLV9qMFZlUTFyQ2NJQ0NlSVJn',
+    ),
+    appId: _pickSecret(
+      const String.fromEnvironment('FIREBASE_WEB_APP_ID'),
+      'MToxMDkyNDY1NzEyNjp3ZWI6YzY2Zjg4YWEyZTViNTYzZTE0NmUyNw==',
+    ),
     messagingSenderId: '10924657126',
     projectId: 'gearnest-app',
     databaseURL: 'https://gearnest-app-default-rtdb.asia-southeast1.firebasedatabase.app',

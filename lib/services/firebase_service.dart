@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../models/order_model.dart';
 import '../models/user_model.dart';
@@ -8,13 +10,16 @@ import 'notification_service.dart';
 import '../utils/catalog_data.dart';
 
 class FirebaseService {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  FirebaseFirestore get _db => FirebaseFirestore.instance;
+  FirebaseAuth get _auth => FirebaseAuth.instance;
+
+  bool get _isReady => Firebase.apps.isNotEmpty;
 
   // ─── Equipment Items ────────────────────────────────────────────────────────
 
   /// Streams all equipment items from Firestore (falls back to rich seed catalog if empty).
   Stream<List<Map<String, dynamic>>> streamEquipmentItems() {
+    if (!_isReady) return Stream.value(defaultCatalogItems);
     return _db
         .collection('equipment')
         .snapshots()
@@ -26,7 +31,12 @@ class FirebaseService {
               .map((doc) => {'id': doc.id, ...doc.data()})
               .toList();
         })
-        .handleError((_) => defaultCatalogItems);
+        .transform(
+          StreamTransformer<List<Map<String, dynamic>>,
+              List<Map<String, dynamic>>>.fromHandlers(
+            handleError: (_, __, sink) => sink.add(defaultCatalogItems),
+          ),
+        );
   }
 
   /// Seeds all default equipment items into Firestore.
@@ -78,6 +88,7 @@ class FirebaseService {
   /// Matches on the `customerId` field (UID stored at order-placement time).
   /// Orders without a `customerId` field are excluded.
   Stream<List<OrderModel>> getCustomerOrders(String uid) {
+    if (!_isReady) return Stream.value(<OrderModel>[]);
     return _db.collection('orders').snapshots().map((s) {
       final list = s.docs.map((d) => OrderModel.fromMap(d.data(), d.id)).toList();
       final filtered = (uid.isNotEmpty && list.any((o) => (o.toMap()['customerId'] ?? '') == uid))
@@ -85,10 +96,15 @@ class FirebaseService {
           : list;
       filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return filtered;
-    });
+    }).transform(
+      StreamTransformer<List<OrderModel>, List<OrderModel>>.fromHandlers(
+        handleError: (_, __, sink) => sink.add(<OrderModel>[]),
+      ),
+    );
   }
 
   Stream<List<OrderModel>> getOrdersForVendor(String vendorId) {
+    if (!_isReady) return Stream.value(<OrderModel>[]);
     return _db
         .collection('orders')
         .snapshots()
@@ -104,7 +120,11 @@ class FirebaseService {
           .toList();
       list.sort((a, b) => b.createdAt.compareTo(a.createdAt)); // newest first
       return list;
-    });
+    }).transform(
+      StreamTransformer<List<OrderModel>, List<OrderModel>>.fromHandlers(
+        handleError: (_, __, sink) => sink.add(<OrderModel>[]),
+      ),
+    );
   }
 
   Future<void> updateOrderStatus(String orderId, String status) async {
@@ -203,10 +223,11 @@ class FirebaseService {
     final doc = await _db.collection('orders').doc(orderId).get();
     final vendorId = doc.data()?['vendorId'] ?? '';
     if (vendorId.isNotEmpty) {
+      final shortId = (orderId.length > 8 ? orderId.substring(0, 8) : orderId).toUpperCase();
       await NotificationService().sendNotification(
         userId: vendorId,
         title: '🔄 Return Pickup Requested',
-        body: 'Customer is ready to return equipment for order #${orderId.substring(0, 8).toUpperCase()}.',
+        body: 'Customer is ready to return equipment for order #$shortId.',
         orderId: orderId,
       );
     }
@@ -239,10 +260,11 @@ class FirebaseService {
     final doc = await _db.collection('orders').doc(orderId).get();
     final vendorId = doc.data()?['vendorId'] ?? '';
     if (vendorId.isNotEmpty) {
+      final shortId = (orderId.length > 8 ? orderId.substring(0, 8) : orderId).toUpperCase();
       await NotificationService().sendNotification(
         userId: vendorId,
         title: '⭐ New Rating Received!',
-        body: 'Customer rated order #${orderId.substring(0, 8).toUpperCase()} with ${rating.toStringAsFixed(0)} stars.',
+        body: 'Customer rated order #$shortId with ${rating.toStringAsFixed(0)} stars.',
         orderId: orderId,
       );
     }
@@ -251,13 +273,20 @@ class FirebaseService {
   // ─── Equipment (Example) ───────────────────────────────────────────────────
   
   Stream<List<Map<String, dynamic>>> getEquipment() {
+    if (!_isReady) return Stream.value(<Map<String, dynamic>>[]);
     return _db.collection('equipment').snapshots().map((snapshot) =>
         snapshot.docs.map((doc) => {'id': doc.id, ...doc.data()}).toList());
   }
 
   Stream<List<Map<String, dynamic>>> getEquipmentByVendor(String vendorId) {
+    if (!_isReady) return Stream.value(<Map<String, dynamic>>[]);
     return _db.collection('equipment').where('vendorId', isEqualTo: vendorId).snapshots().map((snapshot) =>
-        snapshot.docs.map((doc) => {'id': doc.id, ...doc.data()}).toList());
+        snapshot.docs.map((doc) => {'id': doc.id, ...doc.data()}).toList()).transform(
+      StreamTransformer<List<Map<String, dynamic>>,
+          List<Map<String, dynamic>>>.fromHandlers(
+        handleError: (_, __, sink) => sink.add(<Map<String, dynamic>>[]),
+      ),
+    );
   }
 
   Stream<List<Map<String, dynamic>>> streamVendorEquipment(String vendorId) {
@@ -265,6 +294,7 @@ class FirebaseService {
   }
 
   Stream<List<UserModel>> streamVendors() {
+    if (!_isReady) return Stream.value(<UserModel>[]);
     return _db
         .collection('users')
         .where('role', isEqualTo: 'Vendor')
@@ -272,27 +302,42 @@ class FirebaseService {
         .map((snap) => snap.docs
             .map((doc) => UserModel.fromMap(doc.id, doc.data()))
             .toList())
-        .handleError((_) => <UserModel>[]);
+        .transform(
+          StreamTransformer<List<UserModel>, List<UserModel>>.fromHandlers(
+            handleError: (_, __, sink) => sink.add(<UserModel>[]),
+          ),
+        );
   }
 
   Stream<List<UserModel>> getVendorsByCity(String city) {
+    if (!_isReady) return Stream.value(<UserModel>[]);
     return _db.collection('users').where('role', isEqualTo: 'Vendor').snapshots().map((snapshot) {
       final list = snapshot.docs.map((doc) => UserModel.fromMap(doc.id, doc.data())).toList();
       if (city.isEmpty) return list;
       final q = city.toLowerCase();
       return list.where((u) => u.location.toLowerCase().contains(q)).toList();
-    });
+    }).transform(
+      StreamTransformer<List<UserModel>, List<UserModel>>.fromHandlers(
+        handleError: (_, __, sink) => sink.add(<UserModel>[]),
+      ),
+    );
   }
 
   Future<UserModel?> getUserById(String uid) async {
-    final doc = await _db.collection('users').doc(uid).get();
-    if (!doc.exists) return null;
-    return UserModel.fromMap(doc.id, doc.data()!);
+    if (!_isReady || uid.isEmpty) return null;
+    try {
+      final doc = await _db.collection('users').doc(uid).get();
+      if (!doc.exists || doc.data() == null) return null;
+      return UserModel.fromMap(doc.id, doc.data()!);
+    } catch (_) {
+      return null;
+    }
   }
 
   // ─── User Profile ──────────────────────────────────────────────────────────
 
   Future<UserModel?> getCurrentUserProfile() async {
+    if (!_isReady) return null;
     final user = _auth.currentUser;
     if (user == null) return null;
 
@@ -314,17 +359,27 @@ class FirebaseService {
   }
 
   Future<void> updateUserProfile(UserModel user) async {
+    if (!_isReady) return;
     await _db.collection('users').doc(user.id).set(user.toMap(), SetOptions(merge: true));
   }
 
   Stream<UserModel?> userProfileStream() {
-    final user = _auth.currentUser;
-    if (user == null) return Stream.value(null);
-
-    return _db.collection('users').doc(user.uid).snapshots().map((doc) {
-      if (!doc.exists) return null;
-      return UserModel.fromMap(doc.id, doc.data()!);
-    });
+    if (!_isReady) return Stream.value(null);
+    return _auth.authStateChanges().asyncExpand((user) {
+      if (user == null) return Stream.value(null);
+      return _db.collection('users').doc(user.uid).snapshots().map((doc) {
+        if (!doc.exists || doc.data() == null) return null;
+        return UserModel.fromMap(doc.id, doc.data()!);
+      }).transform(
+        StreamTransformer<UserModel?, UserModel?>.fromHandlers(
+          handleError: (_, __, sink) => sink.add(null),
+        ),
+      );
+    }).transform(
+      StreamTransformer<UserModel?, UserModel?>.fromHandlers(
+        handleError: (_, __, sink) => sink.add(null),
+      ),
+    );
   }
 
   Future<void> addEquipment(Map<String, dynamic> item) async {
@@ -368,6 +423,7 @@ class FirebaseService {
   }
 
   Stream<List<Map<String, dynamic>>> getUserChats(String uid) {
+    if (!_isReady || uid.isEmpty) return Stream.value(<Map<String, dynamic>>[]);
     return _db
         .collection('chats')
         .where('participants', arrayContains: uid)
@@ -380,17 +436,29 @@ class FirebaseService {
             return timeB.compareTo(timeA);
           });
           return list;
-        });
+        }).transform(
+          StreamTransformer<List<Map<String, dynamic>>,
+              List<Map<String, dynamic>>>.fromHandlers(
+            handleError: (_, __, sink) => sink.add(<Map<String, dynamic>>[]),
+          ),
+        );
   }
 
   Stream<List<Map<String, dynamic>>> getMessages(String chatId) {
+    if (!_isReady || chatId.isEmpty) return Stream.value(<Map<String, dynamic>>[]);
     return _db
         .collection('chats')
         .doc(chatId)
         .collection('messages')
         .orderBy('timestamp', descending: false)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) => {'id': doc.id, ...doc.data()}).toList());
+        .map((snapshot) => snapshot.docs.map((doc) => {'id': doc.id, ...doc.data()}).toList())
+        .transform(
+          StreamTransformer<List<Map<String, dynamic>>,
+              List<Map<String, dynamic>>>.fromHandlers(
+            handleError: (_, __, sink) => sink.add(<Map<String, dynamic>>[]),
+          ),
+        );
   }
 
   Future<void> sendMessage({

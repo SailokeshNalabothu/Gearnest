@@ -11,7 +11,7 @@ import '../../widgets/web_shell.dart';
 String _orderCodeFromId(String docId) {
   final rng = math.Random(docId.hashCode.abs());
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  final alpha = List.generate(4, (_) => letters[rng.nextInt(25)]).join();
+  final alpha = List.generate(4, (_) => letters[rng.nextInt(letters.length)]).join();
   final nums = List.generate(4, (_) => rng.nextInt(10)).join();
   return 'AL$alpha$nums';
 }

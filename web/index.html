@@ -18,21 +18,102 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="GearNest - Modern Event & Equipment Rental Marketplace">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="event">
+  <meta name="apple-mobile-web-app-title" content="GearNest">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>event</title>
+  <title>GearNest</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: #0F172A;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #gearnest-loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #070B14 0%, #0F172A 50%, #111C38 100%);
+      color: #F8FAFC;
+      z-index: 9999;
+      padding: 24px;
+      text-align: center;
+    }
+    .gn-spinner {
+      width: 44px;
+      height: 44px;
+      border: 3px solid rgba(6, 182, 212, 0.2);
+      border-top-color: #06B6D4;
+      border-radius: 50%;
+      animation: gn-spin 0.85s linear infinite;
+      margin-bottom: 18px;
+    }
+    .gn-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      margin: 0 0 6px;
+    }
+    .gn-status {
+      font-size: 13px;
+      color: #94A3B8;
+      max-width: 420px;
+      line-height: 1.5;
+      margin: 0;
+    }
+    @keyframes gn-spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
 </head>
 <body>
+  <div id="gearnest-loader">
+    <div class="gn-spinner" id="gn-spinner"></div>
+    <p class="gn-title">GearNest</p>
+    <p class="gn-status" id="gn-status">Loading marketplace...</p>
+  </div>
+  <noscript>
+    <div style="color:#F8FAFC;padding:24px;text-align:center;">
+      JavaScript is required to run GearNest.
+    </div>
+  </noscript>
+  <script>
+    (function () {
+      var statusEl = document.getElementById('gn-status');
+      var spinnerEl = document.getElementById('gn-spinner');
+      if (window.location.protocol === 'file:') {
+        if (spinnerEl) spinnerEl.style.display = 'none';
+        if (statusEl) {
+          statusEl.textContent = 'Cannot launch directly from file://. Serve with "flutter run -d chrome" or an HTTP server after "flutter build web".';
+        }
+        return;
+      }
+      window.addEventListener('flutter-first-frame', function () {
+        var loader = document.getElementById('gearnest-loader');
+        if (loader) loader.remove();
+      });
+      setTimeout(function () {
+        var loader = document.getElementById('gearnest-loader');
+        if (loader && statusEl) {
+          statusEl.textContent = 'Still loading... Check browser DevTools console (F12) if this takes too long.';
+        }
+      }, 15000);
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

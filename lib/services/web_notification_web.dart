@@ -3,11 +3,18 @@ import 'dart:html' as html;
 
 Future<bool> requestWebNotificationPermission() async {
   try {
-    if (html.Notification.permission != 'granted') {
-      final res = await html.Notification.requestPermission();
-      return res == 'granted';
+    if (!html.Notification.supported) {
+      return false;
     }
-    return true;
+    if (html.Notification.permission == 'granted') {
+      return true;
+    }
+    if (html.Notification.permission == 'denied') {
+      return false;
+    }
+    final res = await html.Notification.requestPermission()
+        .timeout(const Duration(seconds: 2), onTimeout: () => 'default');
+    return res == 'granted';
   } catch (_) {
     return false;
   }
@@ -15,7 +22,8 @@ Future<bool> requestWebNotificationPermission() async {
 
 void showWebNotification(String title, String body) {
   try {
-    if (html.Notification.permission == 'granted') {
+    if (html.Notification.supported &&
+        html.Notification.permission == 'granted') {
       html.Notification(
         title,
         body: body,

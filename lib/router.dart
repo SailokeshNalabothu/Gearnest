@@ -1,5 +1,7 @@
 
+import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -68,12 +70,39 @@ const _publicRoutes = [
 /// Uses [kIsWeb] so this is evaluated at runtime.
 bool get _isWeb => kIsWeb;
 
+/// Notifies [GoRouter] when Firebase Auth state changes (sign-in, sign-out,
+/// or async session restoration on web).
+class _AuthRefreshNotifier extends ChangeNotifier {
+  StreamSubscription<User?>? _sub;
+
+  _AuthRefreshNotifier() {
+    if (Firebase.apps.isNotEmpty) {
+      _sub = FirebaseAuth.instance.authStateChanges().listen(
+        (_) => notifyListeners(),
+        onError: (_) {},
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+}
+
 final GoRouter appRouter = GoRouter(
   initialLocation: _isWeb ? '/home' : '/splash',
+  refreshListenable: _AuthRefreshNotifier(),
   redirect: (context, state) {
-    final loggedIn = FirebaseAuth.instance.currentUser != null;
+    final loggedIn =
+        Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;
     final path = state.uri.path;
     final isPublic = _publicRoutes.any((r) => path.startsWith(r));
+
+    if (path == '/' || path == '/index.html') {
+      return loggedIn ? '/home' : (_isWeb ? '/login' : '/splash');
+    }
 
     // Unauthenticated user trying to reach a protected route → send to login.
     if (!loggedIn && !isPublic) return '/login';
@@ -83,7 +112,49 @@ final GoRouter appRouter = GoRouter(
 
     return null; // no redirect needed
   },
+  errorBuilder: (context, state) => Scaffold(
+    backgroundColor: const Color(0xFF0F172A),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.explore_off_rounded,
+                color: Color(0xFF06B6D4), size: 52),
+            const SizedBox(height: 16),
+            const Text(
+              'Page not found',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              state.uri.toString(),
+              style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: () => context.go('/home'),
+              child: const Text('Return to GearNest'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
   routes: [
+    GoRoute(
+      path: '/',
+      redirect: (_, __) => _isWeb ? '/home' : '/splash',
+    ),
+    GoRoute(
+      path: '/index.html',
+      redirect: (_, __) => _isWeb ? '/home' : '/splash',
+    ),
     // ── Auth / Onboarding (no shell) ──────────────────────────────────────────
     // On web: skip splash/onboarding — use split-panel auth directly.
     if (!_isWeb) ...[

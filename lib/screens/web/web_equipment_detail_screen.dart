@@ -246,7 +246,15 @@ class _WebEquipmentDetailScreenState extends State<WebEquipmentDetailScreen> {
                                           ),
                                           child: ClipRRect(
                                             borderRadius: BorderRadius.circular(12),
-                                            child: Image.network(url, fit: BoxFit.cover),
+                                            child: Image.network(
+                                              url,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) => Container(
+                                                color: const Color(0xFFF1F5F9),
+                                                child: const Icon(Icons.image_outlined,
+                                                    color: Color(0xFF94A3B8), size: 24),
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),

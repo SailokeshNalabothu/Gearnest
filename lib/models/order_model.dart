@@ -1,5 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+DateTime _parseOrderDateTime(dynamic value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value) ?? DateTime.now();
+  if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+  return DateTime.now();
+}
+
 class OrderModel {
   final String id;
   final String customerName;
@@ -67,6 +75,13 @@ class OrderModel {
   }
 
   factory OrderModel.fromMap(Map<String, dynamic> map, String id) {
+    final rawItems = map['items'];
+    final itemsList = rawItems is List
+        ? rawItems
+            .whereType<Map>()
+            .map((x) => OrderItem.fromMap(Map<String, dynamic>.from(x)))
+            .toList()
+        : <OrderItem>[];
     return OrderModel(
       id: id,
       customerName: map['customerName'] ?? '',
@@ -76,16 +91,16 @@ class OrderModel {
       zip: map['zip'] ?? '',
       eventName: map['eventName'] ?? '',
       specialInstructions: map['specialInstructions'] ?? '',
-      items: List<OrderItem>.from(map['items']?.map((x) => OrderItem.fromMap(x)) ?? []),
-      total: (map['total'] ?? 0).toDouble(),
+      items: itemsList,
+      total: (map['total'] as num?)?.toDouble() ?? 0.0,
       status: map['status'] ?? 'Processing',
-      createdAt: (map['createdAt'] as Timestamp).toDate(),
+      createdAt: _parseOrderDateTime(map['createdAt']),
       vendorId: map['vendorId'] ?? '',
-      trackingStep: (map['trackingStep'] ?? 0) as int,
+      trackingStep: (map['trackingStep'] as num?)?.toInt() ?? 0,
       trackingNote: map['trackingNote'] ?? '',
-      returnRequested: map['returnRequested'] ?? false,
-      returnConfirmed: map['returnConfirmed'] ?? false,
-      rating: (map['rating'] ?? 0).toDouble(),
+      returnRequested: map['returnRequested'] == true,
+      returnConfirmed: map['returnConfirmed'] == true,
+      rating: (map['rating'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }
@@ -115,9 +130,9 @@ class OrderItem {
   factory OrderItem.fromMap(Map<String, dynamic> map) {
     return OrderItem(
       name: map['name'] ?? '',
-      quantity: map['quantity'] ?? 0,
-      price: (map['price'] ?? 0).toDouble(),
-      days: map['days'] ?? 1,
+      quantity: (map['quantity'] as num?)?.toInt() ?? 0,
+      price: (map['price'] as num?)?.toDouble() ?? 0.0,
+      days: (map['days'] as num?)?.toInt() ?? 1,
     );
   }
 }

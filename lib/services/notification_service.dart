@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'web_notification_stub.dart' if (dart.library.html) 'web_notification_web.dart' as web_notif;
 
@@ -9,14 +10,36 @@ class NotificationService {
   factory NotificationService() => _instance;
   NotificationService._internal();
 
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  FirebaseFirestore get _db => FirebaseFirestore.instance;
   StreamSubscription? _orderSubscription;
+  StreamSubscription<User?>? _authSubscription;
   final Map<String, String> _lastKnownStatuses = {};
+  bool _initialized = false;
 
   /// Initialize system notification permissions and start listening for order updates
   Future<void> initialize() async {
+    if (_initialized) return;
+    _initialized = true;
+
     await requestPermission();
+    if (Firebase.apps.isEmpty) return;
+
     listenToOrderUpdates();
+    _authSubscription?.cancel();
+    _authSubscription = FirebaseAuth.instance.authStateChanges().listen(
+      (user) {
+        if (user == null) {
+          _orderSubscription?.cancel();
+          _orderSubscription = null;
+          _lastKnownStatuses.clear();
+        } else {
+          listenToOrderUpdates();
+        }
+      },
+      onError: (Object e) {
+        debugPrint('Notification auth listener error: $e');
+      },
+    );
   }
 
   /// Request browser/mobile push notification permissions
@@ -50,6 +73,7 @@ class NotificationService {
     String type = 'order_update',
     String? orderId,
   }) async {
+    if (Firebase.apps.isEmpty) return;
     try {
       await _db.collection('notifications').add({
         'userId': userId,
@@ -71,36 +95,42 @@ class NotificationService {
 
   /// Real-time listener for order status changes to send push alerts automatically
   void listenToOrderUpdates() {
+    if (Firebase.apps.isEmpty) return;
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
 
     _orderSubscription?.cancel();
     _orderSubscription = _db
         .collection('orders')
-        .where('userId', isEqualTo: currentUser.uid)
+        .where('customerId', isEqualTo: currentUser.uid)
         .snapshots()
-        .listen((snapshot) {
-      for (final doc in snapshot.docs) {
-        final data = doc.data();
-        final orderId = doc.id;
-        final status = data['status'] as String? ?? 'Processing';
-        final items = data['items'] as List<dynamic>? ?? [];
-        final itemName = items.isNotEmpty ? (items.first['name'] ?? 'Equipment') : 'Equipment';
+        .listen(
+      (snapshot) {
+        for (final doc in snapshot.docs) {
+          final data = doc.data();
+          final orderId = doc.id;
+          final status = data['status'] as String? ?? 'Processing';
+          final items = data['items'] as List<dynamic>? ?? [];
+          final itemName = items.isNotEmpty ? (items.first['name'] ?? 'Equipment') : 'Equipment';
 
-        if (_lastKnownStatuses.containsKey(orderId)) {
-          final oldStatus = _lastKnownStatuses[orderId];
-          if (oldStatus != status) {
-            _handleStatusChange(
-              userId: currentUser.uid,
-              orderId: orderId,
-              status: status,
-              itemName: itemName,
-            );
+          if (_lastKnownStatuses.containsKey(orderId)) {
+            final oldStatus = _lastKnownStatuses[orderId];
+            if (oldStatus != status) {
+              _handleStatusChange(
+                userId: currentUser.uid,
+                orderId: orderId,
+                status: status,
+                itemName: itemName,
+              );
+            }
           }
+          _lastKnownStatuses[orderId] = status;
         }
-        _lastKnownStatuses[orderId] = status;
-      }
-    });
+      },
+      onError: (Object e) {
+        debugPrint('Order update listener error: $e');
+      },
+    );
   }
 
   void _handleStatusChange({
@@ -162,6 +192,9 @@ class NotificationService {
 
   /// Stream of saved notifications for a user (for the Notifications screen)
   Stream<List<Map<String, dynamic>>> getUserNotifications(String userId) {
+    if (Firebase.apps.isEmpty || userId.isEmpty) {
+      return Stream.value(<Map<String, dynamic>>[]);
+    }
     return _db
         .collection('notifications')
         .where('userId', isEqualTo: userId)
@@ -174,10 +207,11 @@ class NotificationService {
         return bTime.compareTo(aTime);
       });
       return list;
-    });
+    }).handleError((_) => <Map<String, dynamic>>[]);
   }
 
   void dispose() {
     _orderSubscription?.cancel();
+    _authSubscription?.cancel();
   }
 }

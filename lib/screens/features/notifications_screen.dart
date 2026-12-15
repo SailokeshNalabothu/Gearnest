@@ -37,11 +37,13 @@ Map<String, dynamic> _orderToNotif(OrderModel order, {required bool isVendor}) {
       (Icons.info_outline, AppColors.textSecondary as Color, order.status);
   final itemNames = order.items.map((i) => i.name).join(', ');
 
+  final shortId =
+      (order.id.length > 8 ? order.id.substring(0, 8) : order.id).toUpperCase();
   return {
     'icon':  entry.$1,
     'color': entry.$2,
     'title': entry.$3,
-    'body':  'Order #${order.id.substring(0, 8).toUpperCase()} — $itemNames',
+    'body':  'Order #$shortId — $itemNames',
     'time':  _timeAgo(order.createdAt),
   };
 }

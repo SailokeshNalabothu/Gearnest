@@ -1,11 +1,11 @@
 {
-    "name": "event",
-    "short_name": "event",
+    "name": "GearNest",
+    "short_name": "GearNest",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F172A",
+    "theme_color": "#06B6D4",
+    "description": "GearNest - Modern Event & Equipment Rental Marketplace",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

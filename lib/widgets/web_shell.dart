@@ -157,53 +157,56 @@ class _WebTopNavState extends State<_WebTopNav> {
 
                     // ── Nav Links ───────────────────────────────────────────
                     Expanded(
-                      child: Row(
-                        children: links.map((link) {
-                          final label = link['label']!;
-                          final route = link['route']!;
-                          final isActive = currentPath == route;
-                          final isHovered = _hoveredLink == label;
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: links.map((link) {
+                            final label = link['label']!;
+                            final route = link['route']!;
+                            final isActive = currentPath == route;
+                            final isHovered = _hoveredLink == label;
 
-                          return MouseRegion(
-                            onEnter: (_) =>
-                                setState(() => _hoveredLink = label),
-                            onExit: (_) => setState(() => _hoveredLink = null),
-                            child: GestureDetector(
-                              onTap: () => context.go(route),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 150),
-                                margin: const EdgeInsets.only(right: 4),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: isActive || isHovered
-                                      ? (isVendor
-                                          ? const Color(0xFF8B5CF6)
-                                              .withValues(alpha: 0.15)
-                                          : AppColors.webHoverCyan)
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  label,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 14,
-                                    fontWeight: isActive
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: isActive
+                            return MouseRegion(
+                              onEnter: (_) =>
+                                  setState(() => _hoveredLink = label),
+                              onExit: (_) => setState(() => _hoveredLink = null),
+                              child: GestureDetector(
+                                onTap: () => context.go(route),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 150),
+                                  margin: const EdgeInsets.only(right: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: isActive || isHovered
                                         ? (isVendor
-                                            ? const Color(0xFFA78BFA)
-                                            : AppColors.accent)
-                                        : (isHovered
-                                            ? Colors.white
-                                            : const Color(0xFF94A3B8)),
+                                            ? const Color(0xFF8B5CF6)
+                                                .withValues(alpha: 0.15)
+                                            : AppColors.webHoverCyan)
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    label,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 14,
+                                      fontWeight: isActive
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: isActive
+                                          ? (isVendor
+                                              ? const Color(0xFFA78BFA)
+                                              : AppColors.accent)
+                                          : (isHovered
+                                              ? Colors.white
+                                              : const Color(0xFF94A3B8)),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                        }).toList(),
+                            );
+                          }).toList(),
+                        ),
                       ),
                     ),
 
